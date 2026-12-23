@@ -3,7 +3,7 @@
 // See LICENSE for details.
 #include "thirdparty/stb_ds.h"
 #include "yed_draw.h"
-#include "yed_prefs.h"
+#include "yed_editor.h"
 #include "yed_util.h"
 #include <SDL.h>
 #include <SDL_events.h>
@@ -16,214 +16,16 @@
 #include <limits.h>
 #include <time.h>
 
-//==============================================================================
-// Line management
-//==============================================================================
-typedef struct {
-    char *contents;
-} LINE;
-static LINE *s_lines;
-
-YED_MUST_USE static bool line_insert(char const *initial_text, long at) {
-    LINE line;
-    line.contents = yed_str_dup(initial_text);
-    if (line.contents == NULL) {
-        return false;
-    }
-    arrins(s_lines, at, line);
-    return true;
-}
-YED_MUST_USE static bool line_add(char const *initial_text) {
-    LINE line;
-    line.contents = yed_str_dup(initial_text);
-    if (line.contents == NULL) {
-        return false;
-    }
-    arrpush(s_lines, line);
-    return true;
-}
-static void line_clear() {
-    for (long i = 0; i < arrlen(s_lines); i++) {
-        free(s_lines[i].contents);
-    }
-    arrclear(s_lines);
-}
-YED_MUST_USE static bool line_load_from_string(char const *str) {
-    line_clear();
-    char const *line_start = str;
-    while (*line_start != 0) {
-        char const *line_end = strchr(line_start, '\n');
-        if (line_end == NULL) {
-            line_end = &line_start[strlen(line_start)];
-        }
-        size_t len = line_end - line_start;
-        char *temp = calloc(len + 1, sizeof(*temp));
-        if (temp == NULL) {
-            goto fail;
-        }
-        memcpy(temp, line_start, len);
-        if (!line_add(temp)) {
-            free(temp);
-            goto fail;
-        }
-        free(temp);
-        line_start = line_end;
-        if (*line_start == '\n') {
-            line_start++;
-        }
-    }
-    return true;
-fail:
-    line_clear();
-    return false;
-}
-
-//==============================================================================
-// Cursor
-//==============================================================================
-typedef struct {
-    long line, column;
-} CURSOR;
-static void cursor_move_column_to_valid_range(CURSOR *self) {
-    long len = strlen(s_lines[self->line].contents);
-    if (self->column <= len) {
-        return;
-    }
-    self->column = len;
-}
-static bool cursor_next_line(CURSOR *self) {
-    self->line++;
-    if (arrlen(s_lines) <= self->line) {
-        self->line = arrlen(s_lines) - 1;
-        return false;
-    }
-    cursor_move_column_to_valid_range(self);
-    return true;
-}
-static bool cursor_prev_line(CURSOR *self) {
-    self->line--;
-    if (self->line < 0) {
-        self->line++;
-        return false;
-    }
-    cursor_move_column_to_valid_range(self);
-    return true;
-}
-static bool cursor_forward(CURSOR *self) {
-    self->column++;
-    if (0 < self->column && s_lines[self->line].contents[self->column - 1] == 0) {
-        if (!cursor_next_line(self)) {
-            self->column--;
-            return false;
-        }
-        self->column = 0;
-        return false;
-    }
-    return true;
-}
-static bool cursor_backward(CURSOR *self) {
-    self->column--;
-    if (self->column < 0) {
-        if (!cursor_prev_line(self)) {
-            self->column++;
-            return false;
-        }
-        self->column = strlen(s_lines[self->line].contents);
-    }
-    return true;
-}
-
-//==============================================================================
-// Rendering
-//==============================================================================
-static CURSOR s_cursor;
-
-static long compute_line_number_area_width() {
-    char num_str[21];
-    snprintf(num_str, sizeof(num_str), "%ld", (long)arrlen(s_lines));
-    return yed_draw_measure_text_width(num_str) + (EDITOR_LINE_NUMBER_PADDING * 2);
-}
-static CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) {
-    mouse_x -= compute_line_number_area_width();
-    if (mouse_x < 0) {
-        mouse_x = 0;
-    }
-    long line_height = yed_draw_get_line_height();
-    long cursor_line = mouse_y / line_height;
-    if (arrlen(s_lines) <= cursor_line) {
-        cursor_line = arrlen(s_lines) - 1;
-    }
-    LINE const *line = &s_lines[cursor_line];
-    long pos = 0;
-    long cursor_column;
-    for (cursor_column = 0; pos < mouse_x; cursor_column++) {
-        char tmp_str[] = {line->contents[cursor_column], 0};
-        if (tmp_str[0] == 0) {
-            break;
-        }
-        long width = yed_draw_measure_text_width(tmp_str);
-        pos += width;
-    }
-    CURSOR cursor;
-    cursor.column = cursor_column;
-    cursor.line = cursor_line;
-    return cursor;
-}
-static void render_frame(SDL_Renderer *renderer) {
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-    SDL_RenderClear(renderer);
-    long line_height = yed_draw_get_line_height();
-
-    int cursor_column = s_cursor.column;
-    int cursor_line = s_cursor.line;
-
-    // Draw line numbers =======================================================
-    char num_str[21];
-    long line_number_area_width = compute_line_number_area_width();
-    for (long i = 0; i < arrlen(s_lines); i++) {
-        snprintf(num_str, sizeof(num_str), "%ld", i + 1);
-        long num_width = yed_draw_measure_text_width(num_str);
-        SDL_Rect box_rect = {0, i * line_height, line_number_area_width, line_height};
-        yed_draw_filled_rect(renderer, &box_rect, &EDITOR_BG_COLOR);
-        yed_draw_text(renderer, num_str, line_number_area_width - EDITOR_LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? EDITOR_LINE_NUM_COLOR : EDITOR_CURRENT_LINE_NUM_COLOR);
-    }
-
-    int render_width;
-    if (SDL_GetRendererOutputSize(renderer, &render_width, NULL) != 0) {
-        yed_msg("SDL_GetRendererOutputSize() failed: %s", SDL_GetError());
-        return;
-    }
-    // Draw lines ==============================================================
-    for (long i = 0; i < arrlen(s_lines); i++) {
-        if (i == cursor_line) {
-            // Draw line background ============================================
-            SDL_Rect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
-            yed_draw_filled_rect(renderer, &box_rect, &EDITOR_CURRENT_LINE_BG_COLOR);
-        }
-        yed_draw_text(renderer, s_lines[i].contents, line_number_area_width, i * line_height, EDITOR_TEXT_COLOR);
-        if (i == cursor_line && time(NULL) % 2 == 0) {
-            // Draw cursor =====================================================
-            char *substr = yed_str_substr(s_lines[i].contents, 0, cursor_column);
-            if (substr == NULL) {
-                yed_msg("Ran out of memory - skipping drawing cursor");
-                break;
-            }
-            SDL_Rect cursor_rect = {line_number_area_width + yed_draw_measure_text_width(substr), i * line_height, EDITOR_CURSOR_WIDTH, line_height};
-            free(substr);
-            yed_draw_filled_rect(renderer, &cursor_rect, &EDITOR_TEXT_COLOR);
-        }
-    }
-
-    SDL_RenderPresent(renderer);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
 
+static YED_EDITOR s_editor;
 static SDL_Window *s_window = NULL;
 static SDL_Renderer *s_renderer = NULL;
+
+static void render_frame(SDL_Renderer *renderer) {
+    yed_editor_render(&s_editor, renderer);
+}
 
 static void main_loop(void) {
     SDL_Event event;
@@ -240,79 +42,11 @@ static void main_loop(void) {
                 return;
             }
             break;
-        case SDL_KEYDOWN:
-            // NOTE: We also accept KP inputs, because Safari loves to do them for *some reason*.
-            switch (event.key.keysym.sym) {
-            case SDLK_RIGHT:
-            case SDLK_KP_6:
-                cursor_forward(&s_cursor);
-                break;
-            case SDLK_LEFT:
-            case SDLK_KP_4:
-                cursor_backward(&s_cursor);
-                break;
-            case SDLK_DOWN:
-            case SDLK_KP_2:
-                cursor_next_line(&s_cursor);
-                break;
-            case SDLK_UP:
-            case SDLK_KP_8:
-                cursor_prev_line(&s_cursor);
-                break;
-            case SDLK_BACKSPACE:
-                if (0 < s_cursor.column) {
-                    if (!yed_str_remove(&s_lines[s_cursor.line].contents, s_cursor.column - 1)) {
-                        goto oom;
-                    }
-                    cursor_backward(&s_cursor);
-                } else if (0 < s_cursor.line) {
-                    long new_cursor_column = strlen(s_lines[s_cursor.line - 1].contents);
-                    if (!yed_str_push(&s_lines[s_cursor.line - 1].contents, s_lines[s_cursor.line].contents)) {
-                        goto oom;
-                    }
-                    arrdel(s_lines, s_cursor.line);
-                    cursor_prev_line(&s_cursor);
-                    s_cursor.column = new_cursor_column;
-                }
-                break;
-            case SDLK_RETURN: {
-                char *substr_after = yed_str_substr_from(s_lines[s_cursor.line].contents, s_cursor.column);
-                char *substr_before = yed_str_substr(s_lines[s_cursor.line].contents, 0, s_cursor.column);
-                if (substr_after == NULL || substr_before == NULL) {
-                    free(substr_after);
-                    free(substr_before);
-                    goto oom;
-                }
-                if (!line_insert(substr_after, s_cursor.line + 1)) {
-                    free(substr_after);
-                    free(substr_before);
-                    goto oom;
-                }
-                free(s_lines[s_cursor.line].contents);
-                s_lines[s_cursor.line].contents = substr_before;
-                cursor_next_line(&s_cursor);
-                s_cursor.column = 0;
-                break;
-            }
-            }
-            break;
-        case SDL_TEXTINPUT:
-            if (!yed_str_insert(&s_lines[s_cursor.line].contents, s_cursor.column, event.text.text)) {
-                goto oom;
-            }
-            cursor_forward(&s_cursor);
-            break;
-        case SDL_MOUSEBUTTONDOWN: {
-            s_cursor = mouse_pos_to_cursor(event.button.x, event.button.y);
-            break;
+        default:
+            yed_editor_handle_event(&s_editor, &event);
         }
-        }
-        continue;
-    oom:
-        yed_msg("Ran out of memory - text operations could not be applied");
+        render_frame(s_renderer);
     }
-
-    render_frame(s_renderer);
 }
 int main(int argc, char **argv) {
     int res = 1;
@@ -336,7 +70,8 @@ int main(int argc, char **argv) {
         yed_msg("SDL_CreateRenderer() failed: %s", SDL_GetError());
         goto out;
     }
-    if (!line_load_from_string(
+    if (!yed_editor_load_string(
+            &s_editor,
             "window.onload = () => {\n"
             "    console.log(\"hello, world!\");\n"
             "}\n")) {

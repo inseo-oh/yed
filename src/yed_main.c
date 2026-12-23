@@ -3,6 +3,7 @@
 // See LICENSE for details.
 #include "thirdparty/stb_ds.h"
 #include "yed_draw.h"
+#include "yed_prefs.h"
 #include "yed_util.h"
 #include <SDL.h>
 #include <SDL_events.h>
@@ -137,12 +138,10 @@ static bool cursor_backward(CURSOR *self) {
 //==============================================================================
 static CURSOR s_cursor;
 
-static const long LINE_NUMBER_PADDING = 10;
-
 static long compute_line_number_area_width() {
     char num_str[21];
     snprintf(num_str, sizeof(num_str), "%ld", (long)arrlen(s_lines));
-    return yed_draw_measure_text_width(num_str) + (LINE_NUMBER_PADDING * 2);
+    return yed_draw_measure_text_width(num_str) + (EDITOR_LINE_NUMBER_PADDING * 2);
 }
 static CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) {
     mouse_x -= compute_line_number_area_width();
@@ -171,19 +170,12 @@ static CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) {
     return cursor;
 }
 static void render_frame(SDL_Renderer *renderer) {
-    SDL_Color bg_color = {0, 0, 0, 0};
-    SDL_Color current_line_bg_color = {89, 89, 89, 255};
-    SDL_Color text_color = {255, 255, 255, 255};
-    SDL_Color active_line_num_color = {202, 202, 202, 255};
-    SDL_Color inactive_line_num_color = {150, 150, 150, 255};
-
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     long line_height = yed_draw_get_line_height();
 
     int cursor_column = s_cursor.column;
     int cursor_line = s_cursor.line;
-    long cursor_width = 1;
 
     // Draw line numbers =======================================================
     char num_str[21];
@@ -192,8 +184,8 @@ static void render_frame(SDL_Renderer *renderer) {
         snprintf(num_str, sizeof(num_str), "%ld", i + 1);
         long num_width = yed_draw_measure_text_width(num_str);
         SDL_Rect box_rect = {0, i * line_height, line_number_area_width, line_height};
-        yed_draw_filled_rect(renderer, &box_rect, &bg_color);
-        yed_draw_text(renderer, num_str, line_number_area_width - LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? active_line_num_color : inactive_line_num_color);
+        yed_draw_filled_rect(renderer, &box_rect, &EDITOR_BG_COLOR);
+        yed_draw_text(renderer, num_str, line_number_area_width - EDITOR_LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? EDITOR_LINE_NUM_COLOR : EDITOR_CURRENT_LINE_NUM_COLOR);
     }
 
     int render_width;
@@ -206,9 +198,9 @@ static void render_frame(SDL_Renderer *renderer) {
         if (i == cursor_line) {
             // Draw line background ============================================
             SDL_Rect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
-            yed_draw_filled_rect(renderer, &box_rect, &current_line_bg_color);
+            yed_draw_filled_rect(renderer, &box_rect, &EDITOR_CURRENT_LINE_BG_COLOR);
         }
-        yed_draw_text(renderer, s_lines[i].contents, line_number_area_width, i * line_height, text_color);
+        yed_draw_text(renderer, s_lines[i].contents, line_number_area_width, i * line_height, EDITOR_TEXT_COLOR);
         if (i == cursor_line && time(NULL) % 2 == 0) {
             // Draw cursor =====================================================
             char *substr = yed_str_substr(s_lines[i].contents, 0, cursor_column);
@@ -216,9 +208,9 @@ static void render_frame(SDL_Renderer *renderer) {
                 yed_msg("Ran out of memory - skipping drawing cursor");
                 break;
             }
-            SDL_Rect cursor_rect = {line_number_area_width + yed_draw_measure_text_width(substr), i * line_height, cursor_width, line_height};
+            SDL_Rect cursor_rect = {line_number_area_width + yed_draw_measure_text_width(substr), i * line_height, EDITOR_CURSOR_WIDTH, line_height};
             free(substr);
-            yed_draw_filled_rect(renderer, &cursor_rect, &text_color);
+            yed_draw_filled_rect(renderer, &cursor_rect, &EDITOR_TEXT_COLOR);
         }
     }
 

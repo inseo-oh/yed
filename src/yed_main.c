@@ -55,7 +55,6 @@ YED_MUST_USE static bool line_load_from_string(char const *str) {
             line_end = &line_start[strlen(line_start)];
         }
         size_t len = line_end - line_start;
-        printf("%ld\n", len);
         char *temp = calloc(len + 1, sizeof(*temp));
         if (temp == NULL) {
             goto fail;

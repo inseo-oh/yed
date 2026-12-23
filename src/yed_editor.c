@@ -125,6 +125,52 @@ static bool cursor_backward(YED_EDITOR_CURSOR *self, YED_EDITOR *editor) {
     }
     return true;
 }
+static bool cursor_is_before(YED_EDITOR_CURSOR const *self, YED_EDITOR_CURSOR const *before) {
+    if (self->line != before->line) {
+        return self->line < before->line;
+    }
+    return self->column < before->column;
+}
+static bool cursor_is_after(YED_EDITOR_CURSOR const *self, YED_EDITOR_CURSOR const *after) {
+    if (self->line != after->line) {
+        return self->line > after->line;
+    }
+    return after->column < self->column;
+}
+static YED_EDITOR_CURSOR const *cursor_min(YED_EDITOR_CURSOR const *a, YED_EDITOR_CURSOR const *b) {
+    if (cursor_is_before(a, b)) {
+        return a;
+    }
+    return b;
+}
+static YED_EDITOR_CURSOR const *cursor_max(YED_EDITOR_CURSOR const *a, YED_EDITOR_CURSOR const *b) {
+    if (cursor_is_after(a, b)) {
+        return a;
+    }
+    return b;
+}
+static bool cursor_is_in_range(YED_EDITOR_CURSOR const *self, YED_EDITOR_CURSOR const *a, YED_EDITOR_CURSOR const *b) {
+    if (self->column == a->column && self->line == a->line) {
+        return true;
+    }
+    if (self->column == b->column && self->line == b->line) {
+        return true;
+    }
+    YED_EDITOR_CURSOR const *first = cursor_min(a, b);
+    YED_EDITOR_CURSOR const *last = cursor_max(a, b);
+    return cursor_is_after(self, first) && cursor_is_before(self, last);
+}
+
+//==============================================================================
+// Selection
+//==============================================================================
+
+static YED_EDITOR_CURSOR const *select_cursor_first(YED_EDITOR const *self) {
+    return cursor_min(&self->select_cursor_start, &self->select_cursor_end);
+}
+static YED_EDITOR_CURSOR const *select_cursor_last(YED_EDITOR const *self) {
+    return cursor_max(&self->select_cursor_start, &self->select_cursor_end);
+}
 
 //==============================================================================
 // Rendering
@@ -160,12 +206,22 @@ static YED_EDITOR_CURSOR mouse_pos_to_cursor(YED_EDITOR *self, int mouse_x, int 
     cursor.line = cursor_line;
     return cursor;
 }
+static long cursor_pos_to_pixel_left(YED_EDITOR *self, YED_EDITOR_CURSOR const *cursor) {
+    char *substr = yed_str_substr(self->lines[cursor->line].contents, 0, cursor->column);
+    if (substr == NULL) {
+        yed_msg("Ran out of memory while trying to compute pixel left");
+        return -1;
+    }
+    long line_number_area_width = compute_line_number_area_width(self);
+    long pixel_left = line_number_area_width + yed_draw_measure_text_width(substr);
+    free(substr);
+    return pixel_left;
+}
 void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     long line_height = yed_draw_get_line_height();
 
-    int cursor_column = self->cursor.column;
     int cursor_line = self->cursor.line;
 
     // Draw line numbers =======================================================
@@ -191,16 +247,59 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
             SDL_Rect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
             yed_draw_filled_rect(renderer, &box_rect, &EDITOR_CURRENT_LINE_BG_COLOR);
         }
+
+        if (self->is_selected) {
+            // Draw selection background =======================================
+            YED_EDITOR_CURSOR const *first = select_cursor_first(self);
+            YED_EDITOR_CURSOR const *last = select_cursor_last(self);
+            if (first->line <= i && i <= last->line) {
+                SDL_Rect sel_rect;
+                if (i == first->line && i == last->line) {
+                    long cursor_left = cursor_pos_to_pixel_left(self, first);
+                    long cursor_right = cursor_pos_to_pixel_left(self, last);
+                    if (cursor_left < 0 || cursor_right < 0) {
+                        break;
+                    }
+                    SDL_Rect r = {cursor_left, i * line_height, cursor_right - cursor_left + 1, line_height};
+                    sel_rect = r;
+                } else if (i == first->line) {
+                    long cursor_left = cursor_pos_to_pixel_left(self, first);
+                    if (cursor_left < 0) {
+                        break;
+                    }
+                    YED_EDITOR_CURSOR cursor_end = {first->line, strlen(self->lines[i].contents) - 1};
+                    long cursor_right = cursor_pos_to_pixel_left(self, &cursor_end);
+                    if (cursor_right < 0) {
+                        break;
+                    }
+                    SDL_Rect r = {cursor_left, i * line_height, cursor_right - cursor_left + 1, line_height};
+                    sel_rect = r;
+                } else if (i == last->line) {
+                    long cursor_right = cursor_pos_to_pixel_left(self, last);
+                    if (cursor_right < 0) {
+                        break;
+                    }
+                    SDL_Rect r = {line_number_area_width, i * line_height, cursor_right - line_number_area_width, line_height};
+                    sel_rect = r;
+                } else {
+                    SDL_Rect r = {line_number_area_width, i * line_height, yed_draw_measure_text_width(self->lines[i].contents), line_height};
+                    sel_rect = r;
+                }
+                if (sel_rect.w == 0) {
+                    sel_rect.w = yed_draw_measure_text_width(" ") / 2;
+                }
+                yed_draw_filled_rect(renderer, &sel_rect, &EDITOR_SELECTED_BG_COLOR);
+            }
+        }
+
         yed_draw_text(renderer, self->lines[i].contents, line_number_area_width, i * line_height, EDITOR_TEXT_COLOR);
         if (i == cursor_line && time(NULL) % 2 == 0) {
             // Draw cursor =====================================================
-            char *substr = yed_str_substr(self->lines[i].contents, 0, cursor_column);
-            if (substr == NULL) {
-                yed_msg("Ran out of memory - skipping drawing cursor");
+            long cursor_left = cursor_pos_to_pixel_left(self, &self->cursor);
+            if (cursor_left < 0) {
                 break;
             }
-            SDL_Rect cursor_rect = {line_number_area_width + yed_draw_measure_text_width(substr), i * line_height, EDITOR_CURSOR_WIDTH, line_height};
-            free(substr);
+            SDL_Rect cursor_rect = {cursor_left, i * line_height, EDITOR_CURSOR_WIDTH, line_height};
             yed_draw_filled_rect(renderer, &cursor_rect, &EDITOR_TEXT_COLOR);
         }
     }
@@ -275,10 +374,22 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
         }
         cursor_forward(&self->cursor, self);
         break;
-    case SDL_MOUSEBUTTONDOWN: {
+    case SDL_MOUSEBUTTONDOWN:
         self->cursor = mouse_pos_to_cursor(self, event->button.x, event->button.y);
+        self->select_cursor_start = self->cursor;
+        self->select_cursor_end = self->cursor;
+        self->is_selected = false;
+        self->mouse_button_down = true;
         break;
-    }
+    case SDL_MOUSEBUTTONUP:
+        self->mouse_button_down = false;
+        break;
+    case SDL_MOUSEMOTION:
+        if (self->mouse_button_down) {
+            self->select_cursor_end = mouse_pos_to_cursor(self, event->button.x, event->button.y);
+            self->is_selected = true;
+        }
+        break;
     }
     return;
 oom:

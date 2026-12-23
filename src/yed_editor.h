@@ -17,6 +17,11 @@ typedef struct {
 typedef struct {
     YED_EDITOR_LINE *lines;
     YED_EDITOR_CURSOR cursor;
+    YED_EDITOR_CURSOR select_cursor_start;
+    YED_EDITOR_CURSOR select_cursor_end;
+
+    bool mouse_button_down : 1;
+    bool is_selected : 1;
 } YED_EDITOR;
 
 YED_MUST_USE bool yed_editor_load_string(YED_EDITOR *self, char const *str);

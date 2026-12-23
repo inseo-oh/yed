@@ -146,6 +146,9 @@ static int measure_text_width(const char *text) {
     return extent;
 }
 static void draw_text(SDL_Renderer *renderer, const char *text, int x, int y, SDL_Color color) {
+    if (text[0] == 0) {
+        return;
+    }
     SDL_Surface *surface = TTF_RenderUTF8_Blended(s_font, text, color);
     SDL_Texture *texture;
     SDL_Rect dest;

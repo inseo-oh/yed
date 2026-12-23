@@ -183,6 +183,9 @@ static CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) {
     }
     long line_height = TTF_FontLineSkip(s_font);
     long cursor_line = mouse_y / line_height;
+    if (arrlen(s_lines) <= cursor_line) {
+        cursor_line = arrlen(s_lines) - 1;
+    }
     LINE const *line = &s_lines[cursor_line];
     long pos = 0;
     long cursor_column;

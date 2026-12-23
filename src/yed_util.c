@@ -93,6 +93,6 @@ char *yed_str_substr_from(char const *str, int from) {
     if (new_str == NULL) {
         return NULL;
     }
-    snprintf(new_str, new_sz, "%.*s", len, &str[from]);
+    snprintf(new_str, new_sz, "%s", &str[from]);
     return new_str;
 }

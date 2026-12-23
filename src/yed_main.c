@@ -12,9 +12,11 @@
 #include <SDL_stdinc.h>
 #include <SDL_ttf.h>
 #include <SDL_video.h>
-#include <emscripten.h>
 #include <limits.h>
 #include <time.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
@@ -22,6 +24,9 @@
 static YED_EDITOR s_editor;
 static SDL_Window *s_window = NULL;
 static SDL_Renderer *s_renderer = NULL;
+#ifndef __EMSCRIPTEN__
+static bool s_run = true;
+#endif
 
 static void render_frame(SDL_Renderer *renderer) {
     yed_editor_render(&s_editor, renderer);
@@ -33,12 +38,20 @@ static void main_loop(void) {
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
         case SDL_QUIT:
+#ifdef __EMSCRIPTEN__
             emscripten_cancel_main_loop();
+#else
+            s_run = false;
+#endif
             return;
         case SDL_WINDOWEVENT:
             switch (event.window.event) {
             case SDL_WINDOWEVENT_CLOSE:
+#ifdef __EMSCRIPTEN__
                 emscripten_cancel_main_loop();
+#else
+                s_run = false;
+#endif
                 return;
             }
             break;
@@ -81,7 +94,13 @@ int main(int argc, char **argv) {
     if (!yed_draw_init()) {
         goto out;
     }
+#ifdef __EMSCRIPTEN__
     emscripten_set_main_loop(main_loop, 0, 1);
+#else
+    while (s_run) {
+        main_loop();
+    }
+#endif
     res = 0;
 out:
     yed_draw_deinit();

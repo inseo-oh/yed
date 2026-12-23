@@ -13,7 +13,6 @@
 #include <SDL_stdinc.h>
 #include <SDL_ttf.h>
 #include <SDL_video.h>
-#include <emscripten.h>
 #include <limits.h>
 #include <time.h>
 

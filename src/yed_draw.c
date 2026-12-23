@@ -53,7 +53,7 @@ bool yed_draw_init(void) {
         yed_msg("TTF_Init() failed: %s", TTF_GetError());
         goto out;
     }
-    s_font = TTF_OpenFontIndex("/assets/NotoSansMono-Regular.ttf", FONT_SIZE, 0);
+    s_font = TTF_OpenFontIndex("./assets/NotoSansMono-Regular.ttf", FONT_SIZE, 0);
     if (s_font == NULL) {
         yed_msg("TTF_OpenFontIndex() failed: %s", TTF_GetError());
         goto out;

@@ -192,8 +192,7 @@ static void render_frame(SDL_Renderer *renderer) {
         snprintf(num_str, sizeof(num_str), "%ld", i + 1);
         long num_width = yed_draw_measure_text_width(num_str);
         SDL_Rect box_rect = {0, i * line_height, line_number_area_width, line_height};
-        SDL_SetRenderDrawColor(renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
-        SDL_RenderFillRect(renderer, &box_rect);
+        yed_draw_filled_rect(renderer, &box_rect, &bg_color);
         yed_draw_text(renderer, num_str, line_number_area_width - LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? active_line_num_color : inactive_line_num_color);
     }
 
@@ -206,14 +205,12 @@ static void render_frame(SDL_Renderer *renderer) {
     for (long i = 0; i < arrlen(s_lines); i++) {
         if (i == cursor_line) {
             // Draw line background ============================================
-            SDL_SetRenderDrawColor(renderer, current_line_bg_color.r, current_line_bg_color.g, current_line_bg_color.b, current_line_bg_color.a);
             SDL_Rect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
-            SDL_RenderFillRect(renderer, &box_rect);
+            yed_draw_filled_rect(renderer, &box_rect, &current_line_bg_color);
         }
         yed_draw_text(renderer, s_lines[i].contents, line_number_area_width, i * line_height, text_color);
         if (i == cursor_line && time(NULL) % 2 == 0) {
             // Draw cursor =====================================================
-            SDL_SetRenderDrawColor(renderer, text_color.r, text_color.g, text_color.b, text_color.a);
             char *substr = yed_str_substr(s_lines[i].contents, 0, cursor_column);
             if (substr == NULL) {
                 yed_msg("Ran out of memory - skipping drawing cursor");
@@ -221,7 +218,7 @@ static void render_frame(SDL_Renderer *renderer) {
             }
             SDL_Rect cursor_rect = {line_number_area_width + yed_draw_measure_text_width(substr), i * line_height, cursor_width, line_height};
             free(substr);
-            SDL_RenderFillRect(renderer, &cursor_rect);
+            yed_draw_filled_rect(renderer, &cursor_rect, &text_color);
         }
     }
 

@@ -44,6 +44,10 @@ void yed_draw_text(SDL_Renderer *renderer, const char *text, int x, int y, SDL_C
     SDL_RenderCopy(renderer, texture, NULL, &dest);
     SDL_DestroyTexture(texture);
 }
+void yed_draw_filled_rect(SDL_Renderer *renderer, SDL_Rect const *rect, SDL_Color const *color) {
+    SDL_SetRenderDrawColor(renderer, color->r, color->g, color->b, color->a);
+    SDL_RenderFillRect(renderer, rect);
+}
 bool yed_draw_init(void) {
     if (TTF_Init() != 0) {
         yed_msg("TTF_Init() failed: %s", TTF_GetError());

@@ -301,7 +301,6 @@ static void main_loop(void) {
                 break;
             case SDLK_BACKSPACE:
                 if (0 < s_cursor.column) {
-                    arrdel(s_lines, s_cursor.line);
                     if (!yed_str_remove(&s_lines[s_cursor.line].contents, s_cursor.column - 1)) {
                         goto oom;
                     }
@@ -317,16 +316,20 @@ static void main_loop(void) {
                 }
                 break;
             case SDLK_RETURN: {
-                char *substr = yed_str_substr_from(s_lines[s_cursor.line].contents, s_cursor.column);
-                if (substr == NULL) {
+                char *substr_after = yed_str_substr_from(s_lines[s_cursor.line].contents, s_cursor.column);
+                char *substr_before = yed_str_substr(s_lines[s_cursor.line].contents, 0, s_cursor.column);
+                if (substr_after == NULL || substr_before == NULL) {
+                    free(substr_after);
+                    free(substr_before);
                     goto oom;
                 }
-                if (!line_insert(substr, s_cursor.line + 1)) {
-                    free(substr);
+                if (!line_insert(substr_after, s_cursor.line + 1)) {
+                    free(substr_after);
+                    free(substr_before);
                     goto oom;
                 }
                 free(s_lines[s_cursor.line].contents);
-                s_lines[s_cursor.line].contents = substr;
+                s_lines[s_cursor.line].contents = substr_before;
                 cursor_next_line(&s_cursor);
                 s_cursor.column = 0;
                 break;

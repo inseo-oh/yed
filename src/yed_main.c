@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 #include "thirdparty/stb_ds.h"
+#include "yed_draw.h"
 #include "yed_util.h"
 #include <SDL.h>
 #include <SDL_events.h>
@@ -134,54 +135,21 @@ static bool cursor_backward(CURSOR *self) {
 //==============================================================================
 // Rendering
 //==============================================================================
-static const int FONT_SIZE = 16;
-static TTF_Font *s_font = NULL;
 static CURSOR s_cursor;
 
-static int measure_text_width(const char *text) {
-    int count, extent;
-    if (TTF_MeasureUTF8(s_font, text, INT_MAX, &extent, &count) < 0) {
-        return 0;
-    }
-    return extent;
-}
-static void draw_text(SDL_Renderer *renderer, const char *text, int x, int y, SDL_Color color) {
-    if (text[0] == 0) {
-        return;
-    }
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(s_font, text, color);
-    SDL_Texture *texture;
-    SDL_Rect dest;
-    if (surface == NULL) {
-        yed_msg("TTF_RenderUTF8_Blended() failed: %s", TTF_GetError());
-        return;
-    }
-    texture = SDL_CreateTextureFromSurface(renderer, surface);
-    dest.x = x;
-    dest.y = y;
-    dest.w = surface->w;
-    dest.h = surface->h;
-    SDL_FreeSurface(surface);
-    if (texture == NULL) {
-        yed_msg("SDL_CreateTextureFromSurface() failed: %s", SDL_GetError());
-        return;
-    }
-    SDL_RenderCopy(renderer, texture, NULL, &dest);
-    SDL_DestroyTexture(texture);
-}
 static const long LINE_NUMBER_PADDING = 10;
 
 static long compute_line_number_area_width() {
     char num_str[21];
     snprintf(num_str, sizeof(num_str), "%ld", (long)arrlen(s_lines));
-    return measure_text_width(num_str) + (LINE_NUMBER_PADDING * 2);
+    return yed_draw_measure_text_width(num_str) + (LINE_NUMBER_PADDING * 2);
 }
 static CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) {
     mouse_x -= compute_line_number_area_width();
     if (mouse_x < 0) {
         mouse_x = 0;
     }
-    long line_height = TTF_FontLineSkip(s_font);
+    long line_height = yed_draw_get_line_height();
     long cursor_line = mouse_y / line_height;
     if (arrlen(s_lines) <= cursor_line) {
         cursor_line = arrlen(s_lines) - 1;
@@ -194,7 +162,7 @@ static CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) {
         if (tmp_str[0] == 0) {
             break;
         }
-        long width = measure_text_width(tmp_str);
+        long width = yed_draw_measure_text_width(tmp_str);
         pos += width;
     }
     CURSOR cursor;
@@ -211,7 +179,7 @@ static void render_frame(SDL_Renderer *renderer) {
 
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    long line_height = TTF_FontLineSkip(s_font);
+    long line_height = yed_draw_get_line_height();
 
     int cursor_column = s_cursor.column;
     int cursor_line = s_cursor.line;
@@ -222,11 +190,11 @@ static void render_frame(SDL_Renderer *renderer) {
     long line_number_area_width = compute_line_number_area_width();
     for (long i = 0; i < arrlen(s_lines); i++) {
         snprintf(num_str, sizeof(num_str), "%ld", i + 1);
-        long num_width = measure_text_width(num_str);
+        long num_width = yed_draw_measure_text_width(num_str);
         SDL_Rect box_rect = {0, i * line_height, line_number_area_width, line_height};
         SDL_SetRenderDrawColor(renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
         SDL_RenderFillRect(renderer, &box_rect);
-        draw_text(renderer, num_str, line_number_area_width - LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? active_line_num_color : inactive_line_num_color);
+        yed_draw_text(renderer, num_str, line_number_area_width - LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? active_line_num_color : inactive_line_num_color);
     }
 
     int render_width;
@@ -242,7 +210,7 @@ static void render_frame(SDL_Renderer *renderer) {
             SDL_Rect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
             SDL_RenderFillRect(renderer, &box_rect);
         }
-        draw_text(renderer, s_lines[i].contents, line_number_area_width, i * line_height, text_color);
+        yed_draw_text(renderer, s_lines[i].contents, line_number_area_width, i * line_height, text_color);
         if (i == cursor_line && time(NULL) % 2 == 0) {
             // Draw cursor =====================================================
             SDL_SetRenderDrawColor(renderer, text_color.r, text_color.g, text_color.b, text_color.a);
@@ -251,7 +219,7 @@ static void render_frame(SDL_Renderer *renderer) {
                 yed_msg("Ran out of memory - skipping drawing cursor");
                 break;
             }
-            SDL_Rect cursor_rect = {line_number_area_width + measure_text_width(substr), i * line_height, cursor_width, line_height};
+            SDL_Rect cursor_rect = {line_number_area_width + yed_draw_measure_text_width(substr), i * line_height, cursor_width, line_height};
             free(substr);
             SDL_RenderFillRect(renderer, &cursor_rect);
         }
@@ -365,10 +333,6 @@ int main(int argc, char **argv) {
         yed_msg("SDL_Init() failed: %s", SDL_GetError());
         goto out;
     }
-    if (TTF_Init() != 0) {
-        yed_msg("TTF_Init() failed: %s", TTF_GetError());
-        goto out;
-    }
     s_window = SDL_CreateWindow("YED", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_SHOWN);
     if (s_window == NULL) {
         yed_msg("SDL_CreateWindow() failed: %s", SDL_GetError());
@@ -376,13 +340,13 @@ int main(int argc, char **argv) {
     }
     s_renderer = SDL_CreateRenderer(s_window, -1, SDL_RENDERER_ACCELERATED);
     if (s_renderer == NULL) {
+        yed_msg("SDL_CreateRenderer() failed with H/W accel: %s - Trying again without one", SDL_GetError());
         s_renderer = SDL_CreateRenderer(s_window, -1, SDL_RENDERER_SOFTWARE);
     }
     if (s_renderer == NULL) {
         yed_msg("SDL_CreateRenderer() failed: %s", SDL_GetError());
         goto out;
     }
-
     if (!line_load_from_string(
             "window.onload = () => {\n"
             "    console.log(\"hello, world!\");\n"
@@ -390,19 +354,15 @@ int main(int argc, char **argv) {
         yed_msg("Could not load default contents");
         goto out;
     }
-
-    s_font = TTF_OpenFontIndex("/assets/NotoSansMono-Regular.ttf", FONT_SIZE, 0);
-    if (s_font == NULL) {
-        yed_msg("TTF_OpenFontIndex() failed: %s", TTF_GetError());
+    if (!yed_draw_init()) {
         goto out;
     }
     emscripten_set_main_loop(main_loop, 0, 1);
     res = 0;
 out:
-    TTF_CloseFont(s_font);
+    yed_draw_deinit();
     SDL_DestroyRenderer(s_renderer);
     SDL_DestroyWindow(s_window);
-    TTF_Quit();
     SDL_Quit();
     return res;
 }

@@ -1,0 +1,67 @@
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
+#include "yed_util.h"
+#include <SDL.h>
+#include <SDL_render.h>
+#include <SDL_ttf.h>
+#include <limits.h>
+
+static const int FONT_SIZE = 16;
+static TTF_Font *s_font = NULL;
+
+int yed_draw_measure_text_width(const char *text) {
+    int count, extent;
+    if (TTF_MeasureUTF8(s_font, text, INT_MAX, &extent, &count) < 0) {
+        return 0;
+    }
+    return extent;
+}
+int yed_draw_get_line_height(void) {
+    return TTF_FontLineSkip(s_font);
+}
+void yed_draw_text(SDL_Renderer *renderer, const char *text, int x, int y, SDL_Color color) {
+    if (text[0] == 0) {
+        return;
+    }
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(s_font, text, color);
+    SDL_Texture *texture;
+    SDL_Rect dest;
+    if (surface == NULL) {
+        yed_msg("TTF_RenderUTF8_Blended() failed: %s", TTF_GetError());
+        return;
+    }
+    texture = SDL_CreateTextureFromSurface(renderer, surface);
+    dest.x = x;
+    dest.y = y;
+    dest.w = surface->w;
+    dest.h = surface->h;
+    SDL_FreeSurface(surface);
+    if (texture == NULL) {
+        yed_msg("SDL_CreateTextureFromSurface() failed: %s", SDL_GetError());
+        return;
+    }
+    SDL_RenderCopy(renderer, texture, NULL, &dest);
+    SDL_DestroyTexture(texture);
+}
+bool yed_draw_init(void) {
+    if (TTF_Init() != 0) {
+        yed_msg("TTF_Init() failed: %s", TTF_GetError());
+        goto out;
+    }
+    s_font = TTF_OpenFontIndex("/assets/NotoSansMono-Regular.ttf", FONT_SIZE, 0);
+    if (s_font == NULL) {
+        yed_msg("TTF_OpenFontIndex() failed: %s", TTF_GetError());
+        goto out;
+    }
+    return true;
+out:
+    TTF_CloseFont(s_font);
+    TTF_Quit();
+    SDL_Quit();
+    return false;
+}
+void yed_draw_deinit() {
+    TTF_CloseFont(s_font);
+    TTF_Quit();
+}

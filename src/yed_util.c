@@ -1,4 +1,6 @@
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "yed_util.h"
 #include <stdarg.h>
 #include <stdbool.h>

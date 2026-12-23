@@ -196,13 +196,17 @@ static void render_frame(SDL_Renderer *renderer) {
         draw_text(renderer, num_str, line_number_area_width - line_number_padding - num_width, i * line_height, (i == cursor_line) ? active_line_num_color : inactive_line_num_color);
     }
 
+    int render_width;
+    if (SDL_GetRendererOutputSize(renderer, &render_width, NULL) != 0) {
+        yed_msg("SDL_GetRendererOutputSize() failed: %s", SDL_GetError());
+        return;
+    }
     // Draw lines ==============================================================
     for (long i = 0; i < arrlen(s_lines); i++) {
         if (i == cursor_line) {
             // Draw line background ============================================
-            // TODO: Replace 1000 with width of this surface
             SDL_SetRenderDrawColor(renderer, current_line_bg_color.r, current_line_bg_color.g, current_line_bg_color.b, current_line_bg_color.a);
-            SDL_Rect box_rect = {line_number_area_width, i * line_height, 1000 - line_number_area_width, line_height};
+            SDL_Rect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
             SDL_RenderFillRect(renderer, &box_rect);
         }
         draw_text(renderer, s_lines[i].contents, line_number_area_width, i * line_height, text_color);

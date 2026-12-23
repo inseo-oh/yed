@@ -166,6 +166,36 @@ static void draw_text(SDL_Renderer *renderer, const char *text, int x, int y, SD
     SDL_RenderCopy(renderer, texture, NULL, &dest);
     SDL_DestroyTexture(texture);
 }
+static const long LINE_NUMBER_PADDING = 10;
+
+static long compute_line_number_area_width() {
+    char num_str[21];
+    snprintf(num_str, sizeof(num_str), "%ld", (long)arrlen(s_lines));
+    return measure_text_width(num_str) + (LINE_NUMBER_PADDING * 2);
+}
+static CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) {
+    mouse_x -= compute_line_number_area_width();
+    if (mouse_x < 0) {
+        mouse_x = 0;
+    }
+    long line_height = TTF_FontLineSkip(s_font);
+    long cursor_line = mouse_y / line_height;
+    LINE const *line = &s_lines[cursor_line];
+    long pos = 0;
+    long cursor_column;
+    for (cursor_column = 0; pos < mouse_x; cursor_column++) {
+        char tmp_str[] = {line->contents[cursor_column], 0};
+        if (tmp_str[0] == 0) {
+            break;
+        }
+        long width = measure_text_width(tmp_str);
+        pos += width;
+    }
+    CURSOR cursor;
+    cursor.column = cursor_column;
+    cursor.line = cursor_line;
+    return cursor;
+}
 static void render_frame(SDL_Renderer *renderer) {
     SDL_Color bg_color = {0, 0, 0, 0};
     SDL_Color current_line_bg_color = {89, 89, 89, 255};
@@ -179,20 +209,18 @@ static void render_frame(SDL_Renderer *renderer) {
 
     int cursor_column = s_cursor.column;
     int cursor_line = s_cursor.line;
-    long line_number_padding = 10;
     long cursor_width = 1;
 
     // Draw line numbers =======================================================
     char num_str[21];
-    snprintf(num_str, sizeof(num_str), "%ld", (long)arrlen(s_lines));
-    long line_number_area_width = measure_text_width(num_str) + (line_number_padding * 2);
+    long line_number_area_width = compute_line_number_area_width();
     for (long i = 0; i < arrlen(s_lines); i++) {
         snprintf(num_str, sizeof(num_str), "%ld", i + 1);
         long num_width = measure_text_width(num_str);
         SDL_Rect box_rect = {0, i * line_height, line_number_area_width, line_height};
         SDL_SetRenderDrawColor(renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
         SDL_RenderFillRect(renderer, &box_rect);
-        draw_text(renderer, num_str, line_number_area_width - line_number_padding - num_width, i * line_height, (i == cursor_line) ? active_line_num_color : inactive_line_num_color);
+        draw_text(renderer, num_str, line_number_area_width - LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? active_line_num_color : inactive_line_num_color);
     }
 
     int render_width;
@@ -308,6 +336,10 @@ static void main_loop(void) {
             }
             cursor_forward(&s_cursor);
             break;
+        case SDL_MOUSEBUTTONDOWN: {
+            s_cursor = mouse_pos_to_cursor(event.button.x, event.button.y);
+            break;
+        }
         }
         continue;
     oom:

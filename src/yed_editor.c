@@ -170,6 +170,38 @@ static YED_EDITOR_CURSOR const *select_cursor_first(YED_EDITOR const *self) {
 static YED_EDITOR_CURSOR const *select_cursor_last(YED_EDITOR const *self) {
     return cursor_max(&self->select_cursor_start, &self->select_cursor_end);
 }
+YED_MUST_USE static bool remove_selected_chars(YED_EDITOR *self) {
+    YED_EDITOR_CURSOR const *first = select_cursor_first(self);
+    YED_EDITOR_CURSOR const *last = select_cursor_last(self);
+    self->cursor = *first;
+    if (first->line == last->line) {
+        if (!yed_str_remove(&self->lines[first->line].contents, first->column, last->column - first->column + 1)) {
+            return false;
+        }
+        return true;
+    }
+    // Remove from first line
+    if (!yed_str_remove(&self->lines[first->line].contents, first->column, strlen(self->lines[first->line].contents) - first->column)) {
+        return false;
+    }
+    // Append last line's contents to first line
+    char *substr = yed_str_substr_from(self->lines[last->line].contents, last->column);
+    if (substr == NULL) {
+        return false;
+    }
+    if (!yed_str_push(&self->lines[first->line].contents, substr)) {
+        free(substr);
+        return false;
+    }
+    free(substr);
+    // Remove last and in-between lines
+    long lines_to_remove = last->line - first->line;
+    for (long i = 0; i < lines_to_remove; i++) {
+        free(self->lines[first->line + 1].contents);
+        arrdel(self->lines, first->line + 1);
+    }
+    return true;
+}
 
 //==============================================================================
 // Rendering
@@ -331,7 +363,12 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
             cursor_prev_line(&self->cursor, self);
             break;
         case SDLK_BACKSPACE:
-            if (0 < self->cursor.column) {
+            if (self->is_selected) {
+                self->is_selected = false;
+                if (!remove_selected_chars(self)) {
+                    goto oom;
+                }
+            } else if (0 < self->cursor.column) {
                 if (!yed_str_remove_char(&self->lines[self->cursor.line].contents, self->cursor.column - 1)) {
                     goto oom;
                 }

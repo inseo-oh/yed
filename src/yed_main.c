@@ -6,12 +6,14 @@
 #include "yed_editor.h"
 #include "yed_util.h"
 #include <SDL.h>
+#include <SDL_error.h>
 #include <SDL_events.h>
 #include <SDL_keycode.h>
 #include <SDL_render.h>
 #include <SDL_stdinc.h>
 #include <SDL_ttf.h>
 #include <SDL_video.h>
+#include <stdbool.h>
 #include <time.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>

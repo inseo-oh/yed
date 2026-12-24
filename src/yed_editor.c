@@ -7,13 +7,20 @@
 #include "yed_prefs.h"
 #include "yed_util.h"
 #include <SDL.h>
+#include <SDL_error.h>
 #include <SDL_events.h>
 #include <SDL_keycode.h>
+#include <SDL_rect.h>
 #include <SDL_render.h>
 #include <SDL_stdinc.h>
 #include <SDL_ttf.h>
 #include <SDL_video.h>
 #include <ctype.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
 #include <time.h>
 
 //==============================================================================

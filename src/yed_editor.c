@@ -408,6 +408,12 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
         }
         break;
     case SDL_TEXTINPUT:
+        if (self->is_selected) {
+            self->is_selected = false;
+            if (!remove_selected_chars(self)) {
+                goto oom;
+            }
+        }
         if (!yed_str_insert(&self->lines[self->cursor.line].contents, self->cursor.column, event->text.text)) {
             goto oom;
         }

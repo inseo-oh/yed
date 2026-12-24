@@ -284,30 +284,32 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
             // Draw selection background =======================================
             YED_EDITOR_CURSOR const *first = select_cursor_first(self);
             YED_EDITOR_CURSOR const *last = select_cursor_last(self);
+            YED_EDITOR_CURSOR after_last = *last;
+            after_last.column++;
             if (first->line <= i && i <= last->line) {
                 SDL_Rect sel_rect;
                 if (i == first->line && i == last->line) {
                     long cursor_left = cursor_pos_to_pixel_left(self, first);
-                    long cursor_right = cursor_pos_to_pixel_left(self, last);
+                    long cursor_right = cursor_pos_to_pixel_left(self, &after_last);
                     if (cursor_left < 0 || cursor_right < 0) {
                         break;
                     }
-                    SDL_Rect r = {cursor_left, i * line_height, cursor_right - cursor_left + 1, line_height};
+                    SDL_Rect r = {cursor_left, i * line_height, cursor_right - cursor_left, line_height};
                     sel_rect = r;
                 } else if (i == first->line) {
                     long cursor_left = cursor_pos_to_pixel_left(self, first);
                     if (cursor_left < 0) {
                         break;
                     }
-                    YED_EDITOR_CURSOR cursor_end = {first->line, strlen(self->lines[i].contents) - 1};
+                    YED_EDITOR_CURSOR cursor_end = {first->line, strlen(self->lines[i].contents)};
                     long cursor_right = cursor_pos_to_pixel_left(self, &cursor_end);
                     if (cursor_right < 0) {
                         break;
                     }
-                    SDL_Rect r = {cursor_left, i * line_height, cursor_right - cursor_left + 1, line_height};
+                    SDL_Rect r = {cursor_left, i * line_height, cursor_right - cursor_left, line_height};
                     sel_rect = r;
                 } else if (i == last->line) {
-                    long cursor_right = cursor_pos_to_pixel_left(self, last);
+                    long cursor_right = cursor_pos_to_pixel_left(self, &after_last);
                     if (cursor_right < 0) {
                         break;
                     }

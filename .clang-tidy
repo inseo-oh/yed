@@ -1,0 +1,6 @@
+HeaderFilterRegex: '.*'
+
+Checks: [
+    '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling',
+    'misc-include-cleaner',
+]

@@ -13,6 +13,7 @@
 #include <SDL_stdinc.h>
 #include <SDL_ttf.h>
 #include <SDL_video.h>
+#include <ctype.h>
 #include <limits.h>
 #include <time.h>
 
@@ -412,10 +413,27 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
         break;
     case SDL_MOUSEBUTTONDOWN:
         self->cursor = mouse_pos_to_cursor(self, event->button.x, event->button.y);
-        self->select_cursor_start = self->cursor;
-        self->select_cursor_end = self->cursor;
-        self->is_selected = false;
-        self->mouse_button_down = true;
+        if (event->button.clicks == 1) {
+            self->select_cursor_start = self->cursor;
+            self->select_cursor_end = self->cursor;
+            self->is_selected = false;
+            self->mouse_button_down = true;
+        } else {
+            // Select the word around it
+            char const *line = self->lines[self->cursor.line].contents;
+            long word_first_pos = self->cursor.column, word_last_pos = self->cursor.column;
+            for (long i = self->cursor.column; isalpha(line[i]) || isdigit(line[i]) || line[i] == '_'; i--) {
+                word_first_pos = i;
+            }
+            for (long i = self->cursor.column; isalpha(line[i]) || isdigit(line[i]) || line[i] == '_'; i++) {
+                word_last_pos = i;
+            }
+            self->select_cursor_start.column = word_first_pos;
+            self->select_cursor_start.line = self->cursor.line;
+            self->select_cursor_end.column = word_last_pos;
+            self->select_cursor_end.line = self->cursor.line;
+            self->is_selected = true;
+        }
         break;
     case SDL_MOUSEBUTTONUP:
         self->mouse_button_down = false;

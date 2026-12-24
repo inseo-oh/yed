@@ -15,6 +15,7 @@ YED_MUST_USE bool yed_str_push(char **str, char const *piece);
 YED_MUST_USE bool yed_str_push_char(char **str, char ch);
 YED_MUST_USE bool yed_str_insert(char **str, int pos, char const *piece);
 YED_MUST_USE bool yed_str_insert_char(char **str, int at, char ch);
-YED_MUST_USE bool yed_str_remove(char **str, int at);
+YED_MUST_USE bool yed_str_remove(char **str, int from, int len);
+YED_MUST_USE bool yed_str_remove_char(char **str, int at);
 YED_MUST_USE char *yed_str_substr(char const *str, int from, int len);
 YED_MUST_USE char *yed_str_substr_from(char const *str, int from);

@@ -65,17 +65,20 @@ bool yed_str_insert_char(char **str, int at, char ch) {
     char temp_str[] = {ch, 0};
     return yed_str_insert(str, at, temp_str);
 }
-bool yed_str_remove(char **str, int at) {
+bool yed_str_remove(char **str, int from, int len) {
     size_t old_len = strlen(*str);
     size_t new_sz = old_len;
     char *new_str = calloc(new_sz, sizeof(*new_str));
     if (new_str == NULL) {
         return false;
     }
-    snprintf(new_str, new_sz, "%.*s%s", at, *str, &(*str)[at + 1]);
+    snprintf(new_str, new_sz, "%.*s%s", from, *str, &(*str)[from + len]);
     free(*str);
     *str = new_str;
     return true;
+}
+bool yed_str_remove_char(char **str, int at) {
+    return yed_str_remove(str, at, 1);
 }
 char *yed_str_substr(char const *str, int from, int len) {
     size_t new_sz = len + 1;

@@ -332,7 +332,7 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
             break;
         case SDLK_BACKSPACE:
             if (0 < self->cursor.column) {
-                if (!yed_str_remove(&self->lines[self->cursor.line].contents, self->cursor.column - 1)) {
+                if (!yed_str_remove_char(&self->lines[self->cursor.line].contents, self->cursor.column - 1)) {
                     goto oom;
                 }
                 cursor_backward(&self->cursor, self);

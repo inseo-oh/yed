@@ -12,7 +12,6 @@
 #include <SDL_stdinc.h>
 #include <SDL_ttf.h>
 #include <SDL_video.h>
-#include <limits.h>
 #include <time.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>

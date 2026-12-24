@@ -14,7 +14,6 @@
 #include <SDL_ttf.h>
 #include <SDL_video.h>
 #include <ctype.h>
-#include <limits.h>
 #include <time.h>
 
 //==============================================================================

@@ -4,11 +4,14 @@
 #include "thirdparty/stb_ds.h"
 #include "yed_draw.h"
 #include "yed_editor.h"
+#include "yed_menu.h"
 #include "yed_util.h"
 #include <SDL.h>
 #include <SDL_error.h>
 #include <SDL_events.h>
+#include <SDL_keyboard.h>
 #include <SDL_keycode.h>
+#include <SDL_mouse.h>
 #include <SDL_rect.h>
 #include <SDL_render.h>
 #include <SDL_stdinc.h>
@@ -21,8 +24,12 @@
 #include <emscripten.h>
 #endif
 
-void yed_ctxmenu() {
-}
+static YED_MENU_ITEM const SAMPLE_MENU_ITEMS[] = {
+    {"Copy", SDLK_c, KMOD_CTRL},
+    {"Cut", SDLK_x, KMOD_CTRL},
+    {"Paste", SDLK_v, KMOD_CTRL},
+};
+static YED_MENU const SAMPLE_MENU = {SAMPLE_MENU_ITEMS, sizeof(SAMPLE_MENU_ITEMS) / sizeof(*SAMPLE_MENU_ITEMS)};
 
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
@@ -36,6 +43,7 @@ static bool s_run = true;
 
 static void render_frame(SDL_Renderer *renderer) {
     yed_editor_render(&s_editor, renderer);
+    yed_menu_render(renderer);
 }
 
 static void main_loop(void) {
@@ -62,9 +70,14 @@ static void main_loop(void) {
             }
             break;
         default:
-            yed_editor_handle_event(&s_editor, &event);
+            if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT) {
+                yed_menu_open(&SAMPLE_MENU, event.button.x, event.button.y);
+            } else if (!yed_menu_handle_event(&event)) {
+                yed_editor_handle_event(&s_editor, &event);
+            }
         }
         render_frame(s_renderer);
+        SDL_RenderPresent(s_renderer);
     }
 }
 

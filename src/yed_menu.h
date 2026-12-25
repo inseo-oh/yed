@@ -1,0 +1,26 @@
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
+#pragma once
+#include <SDL.h>
+#include <SDL_events.h>
+#include <SDL_keyboard.h>
+#include <SDL_keycode.h>
+#include <SDL_rect.h>
+#include <SDL_render.h>
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef struct {
+    char const *name;
+    SDL_KeyCode shortcut_key;
+    SDL_Keymod shortcut_key_mod;
+} YED_MENU_ITEM;
+typedef struct {
+    YED_MENU_ITEM const *items;
+    size_t len;
+} YED_MENU;
+
+void yed_menu_open(YED_MENU const *menu, long left, long top);
+void yed_menu_render(SDL_Renderer *renderer);
+bool yed_menu_handle_event(SDL_Event const *event); // Returns whether further event handling should be stopped.

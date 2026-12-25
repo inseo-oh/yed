@@ -343,8 +343,6 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
             yed_draw_filled_rect(renderer, &cursor_rect, &EDITOR_TEXT_COLOR);
         }
     }
-
-    SDL_RenderPresent(renderer);
 }
 
 //==============================================================================

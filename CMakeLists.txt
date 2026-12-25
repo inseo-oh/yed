@@ -6,6 +6,7 @@ add_executable(yed
     src/yed_main.c
     src/yed_util.c
     src/yed_editor.c
+    src/yed_menu.c
     src/yed_stb_impl.c
 )
 set_target_properties(yed PROPERTIES

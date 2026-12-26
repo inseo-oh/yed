@@ -6,15 +6,14 @@
 #include "yed_draw.h"
 #include "yed_prefs.h"
 #include "yed_util.h"
-#include <SDL.h>
-#include <SDL_error.h>
-#include <SDL_events.h>
-#include <SDL_keycode.h>
-#include <SDL_rect.h>
-#include <SDL_render.h>
-#include <SDL_stdinc.h>
-#include <SDL_ttf.h>
-#include <SDL_video.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_rect.h>
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_video.h>
 #include <ctype.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -268,13 +267,13 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
     for (long i = 0; i < arrlen(self->lines); i++) {
         snprintf(num_str, sizeof(num_str), "%ld", i + 1);
         long num_width = yed_draw_measure_text_width(num_str);
-        SDL_Rect box_rect = {0, i * line_height, line_number_area_width, line_height};
+        SDL_FRect box_rect = {0, i * line_height, line_number_area_width, line_height};
         yed_draw_filled_rect(renderer, &box_rect, &EDITOR_BG_COLOR);
         yed_draw_text(renderer, num_str, line_number_area_width - EDITOR_LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? EDITOR_LINE_NUM_COLOR : EDITOR_CURRENT_LINE_NUM_COLOR);
     }
 
     int render_width;
-    if (SDL_GetRendererOutputSize(renderer, &render_width, NULL) != 0) {
+    if (!SDL_GetCurrentRenderOutputSize(renderer, &render_width, NULL)) {
         yed_msg("SDL_GetRendererOutputSize() failed: %s", SDL_GetError());
         return;
     }
@@ -282,7 +281,7 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
     for (long i = 0; i < arrlen(self->lines); i++) {
         if (i == cursor_line) {
             // Draw line background ============================================
-            SDL_Rect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
+            SDL_FRect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
             yed_draw_filled_rect(renderer, &box_rect, &EDITOR_CURRENT_LINE_BG_COLOR);
         }
 
@@ -293,14 +292,14 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
             YED_EDITOR_CURSOR after_last = *last;
             after_last.column++;
             if (first->line <= i && i <= last->line) {
-                SDL_Rect sel_rect;
+                SDL_FRect sel_rect;
                 if (i == first->line && i == last->line) {
                     long cursor_left = cursor_pos_to_pixel_left(self, first);
                     long cursor_right = cursor_pos_to_pixel_left(self, &after_last);
                     if (cursor_left < 0 || cursor_right < 0) {
                         break;
                     }
-                    SDL_Rect r = {cursor_left, i * line_height, cursor_right - cursor_left, line_height};
+                    SDL_FRect r = {cursor_left, i * line_height, cursor_right - cursor_left, line_height};
                     sel_rect = r;
                 } else if (i == first->line) {
                     long cursor_left = cursor_pos_to_pixel_left(self, first);
@@ -312,17 +311,17 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
                     if (cursor_right < 0) {
                         break;
                     }
-                    SDL_Rect r = {cursor_left, i * line_height, cursor_right - cursor_left, line_height};
+                    SDL_FRect r = {cursor_left, i * line_height, cursor_right - cursor_left, line_height};
                     sel_rect = r;
                 } else if (i == last->line) {
                     long cursor_right = cursor_pos_to_pixel_left(self, &after_last);
                     if (cursor_right < 0) {
                         break;
                     }
-                    SDL_Rect r = {line_number_area_width, i * line_height, cursor_right - line_number_area_width, line_height};
+                    SDL_FRect r = {line_number_area_width, i * line_height, cursor_right - line_number_area_width, line_height};
                     sel_rect = r;
                 } else {
-                    SDL_Rect r = {line_number_area_width, i * line_height, yed_draw_measure_text_width(self->lines[i].contents), line_height};
+                    SDL_FRect r = {line_number_area_width, i * line_height, yed_draw_measure_text_width(self->lines[i].contents), line_height};
                     sel_rect = r;
                 }
                 if (sel_rect.w == 0) {
@@ -339,7 +338,7 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
             if (cursor_left < 0) {
                 break;
             }
-            SDL_Rect cursor_rect = {cursor_left, i * line_height, EDITOR_CURSOR_WIDTH, line_height};
+            SDL_FRect cursor_rect = {cursor_left, i * line_height, EDITOR_CURSOR_WIDTH, line_height};
             yed_draw_filled_rect(renderer, &cursor_rect, &EDITOR_TEXT_COLOR);
         }
     }
@@ -350,9 +349,9 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
 //==============================================================================
 void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
     switch (event->type) {
-    case SDL_KEYDOWN:
+    case SDL_EVENT_KEY_DOWN:
         // NOTE: We also accept KP inputs, because Safari loves to do them for *some reason*.
-        switch (event->key.keysym.sym) {
+        switch (event->key.key) {
         case SDLK_RIGHT:
         case SDLK_KP_6:
             cursor_forward(&self->cursor, self);
@@ -411,7 +410,7 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
         }
         }
         break;
-    case SDL_TEXTINPUT:
+    case SDL_EVENT_TEXT_INPUT:
         if (self->is_selected) {
             self->is_selected = false;
             if (!remove_selected_chars(self)) {
@@ -423,7 +422,7 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
         }
         cursor_forward(&self->cursor, self);
         break;
-    case SDL_MOUSEBUTTONDOWN:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
         self->cursor = mouse_pos_to_cursor(self, event->button.x, event->button.y);
         if (event->button.clicks == 1) {
             self->select_cursor_start = self->cursor;
@@ -447,10 +446,10 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
             self->is_selected = true;
         }
         break;
-    case SDL_MOUSEBUTTONUP:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
         self->mouse_button_down = false;
         break;
-    case SDL_MOUSEMOTION:
+    case SDL_EVENT_MOUSE_MOTION:
         if (self->mouse_button_down) {
             self->select_cursor_end = mouse_pos_to_cursor(self, event->button.x, event->button.y);
             self->is_selected = true;

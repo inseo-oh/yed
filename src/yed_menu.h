@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 #pragma once
-#include <SDL.h>
-#include <SDL_events.h>
-#include <SDL_keyboard.h>
-#include <SDL_keycode.h>
-#include <SDL_rect.h>
-#include <SDL_render.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_rect.h>
+#include <SDL3/SDL_render.h>
 #include <stdbool.h>
 #include <stddef.h>
 
 typedef struct {
     char const *name;
-    SDL_KeyCode shortcut_key;
+    SDL_Keycode shortcut_key;
     SDL_Keymod shortcut_key_mod;
 } YED_MENU_ITEM;
 typedef struct {

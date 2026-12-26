@@ -20,12 +20,12 @@ if(EMSCRIPTEN)
         SUFFIX ".html"
     )
     target_compile_options(yed PRIVATE
-        "-sUSE_SDL=2"
-        "-sUSE_SDL_TTF=2"
+        "-sUSE_SDL=3"
+        "-sUSE_SDL_TTF=3"
     )
     target_link_options(yed PRIVATE
-        "-sUSE_SDL=2"
-        "-sUSE_SDL_TTF=2"
+        "-sUSE_SDL=3"
+        "-sUSE_SDL_TTF=3"
         "-sALLOW_MEMORY_GROWTH=1"
         "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/assets@/assets"
     )
@@ -33,8 +33,8 @@ else()
     set(CMAKE_C_CLANG_TIDY "clang-tidy")
     find_package(PkgConfig REQUIRED)
 
-    pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
-    pkg_check_modules(SDL2_TTF REQUIRED IMPORTED_TARGET SDL2_ttf)
-    target_link_libraries(yed PRIVATE PkgConfig::SDL2)
-    target_link_libraries(yed PRIVATE PkgConfig::SDL2_TTF)
+    pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
+    pkg_check_modules(SDL3_TTF REQUIRED IMPORTED_TARGET sdl3-ttf)
+    target_link_libraries(yed PRIVATE PkgConfig::SDL3)
+    target_link_libraries(yed PRIVATE PkgConfig::SDL3_TTF)
 endif()

@@ -3,8 +3,9 @@
 // See LICENSE for details.
 #pragma once
 #include "yed_util.h"
-#include <SDL_events.h>
-#include <SDL_render.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_render.h>
 #include <stdbool.h>
 
 typedef struct {

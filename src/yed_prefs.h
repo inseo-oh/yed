@@ -3,7 +3,7 @@
 // See LICENSE for details.
 
 #pragma once
-#include <SDL_pixels.h>
+#include <SDL3/SDL_pixels.h>
 
 #define EDITOR_LINE_NUMBER_PADDING 10 // Padding around line numbers on the left
 #define EDITOR_CURSOR_WIDTH 1         // Width of the cursor

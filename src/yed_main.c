@@ -6,18 +6,18 @@
 #include "yed_editor.h"
 #include "yed_menu.h"
 #include "yed_util.h"
-#include <SDL.h>
-#include <SDL_error.h>
-#include <SDL_events.h>
-#include <SDL_keyboard.h>
-#include <SDL_keycode.h>
-#include <SDL_mouse.h>
-#include <SDL_rect.h>
-#include <SDL_render.h>
-#include <SDL_stdinc.h>
-#include <SDL_ttf.h>
-#include <SDL_version.h>
-#include <SDL_video.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_properties.h>
+#include <SDL3/SDL_rect.h>
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_version.h>
+#include <SDL3/SDL_video.h>
 #include <stdbool.h>
 #include <time.h>
 #ifdef __EMSCRIPTEN__
@@ -25,9 +25,9 @@
 #endif
 
 static YED_MENU_ITEM const SAMPLE_MENU_ITEMS[] = {
-    {"Copy", SDLK_c, KMOD_CTRL},
-    {"Cut", SDLK_x, KMOD_CTRL},
-    {"Paste", SDLK_v, KMOD_CTRL},
+    {"Copy", SDLK_C, SDL_KMOD_CTRL},
+    {"Cut", SDLK_X, SDL_KMOD_CTRL},
+    {"Paste", SDLK_V, SDL_KMOD_CTRL},
 };
 static YED_MENU const SAMPLE_MENU = {SAMPLE_MENU_ITEMS, sizeof(SAMPLE_MENU_ITEMS) / sizeof(*SAMPLE_MENU_ITEMS)};
 
@@ -51,26 +51,22 @@ static void main_loop(void) {
 
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
-        case SDL_QUIT:
+        case SDL_EVENT_QUIT:
 #ifdef __EMSCRIPTEN__
             emscripten_cancel_main_loop();
 #else
             s_run = false;
 #endif
             return;
-        case SDL_WINDOWEVENT:
-            switch (event.window.event) {
-            case SDL_WINDOWEVENT_CLOSE:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 #ifdef __EMSCRIPTEN__
-                emscripten_cancel_main_loop();
+            emscripten_cancel_main_loop();
 #else
-                s_run = false;
+            s_run = false;
 #endif
-                return;
-            }
-            break;
+            return;
         default:
-            if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT) {
+            if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_RIGHT) {
                 yed_menu_open(&SAMPLE_MENU, event.button.x, event.button.y);
             } else if (!yed_menu_handle_event(&event)) {
                 yed_editor_handle_event(&s_editor, &event);
@@ -82,83 +78,83 @@ static void main_loop(void) {
 }
 
 #define SHOW_DISPLAY_MODE(_prefix, _mode)      \
-    yed_msg(_prefix "%dx%d@%dHz (pixfmt %#x)", \
+    yed_msg(_prefix "%dx%d@%gHz (pixfmt %#x)", \
             (_mode)->w, (_mode)->h, (_mode)->refresh_rate, (_mode)->format);
 
-#define SHOW_DISPLAY(_prefix, _dsp)                                                                           \
-    do {                                                                                                      \
-        SDL_Rect bounds = {0};                                                                                \
-        SDL_Rect usable_bounds = {0};                                                                         \
-        float diagonal_dpi = 0, horizontal_dpi = 0, vertical_dpi = 0;                                         \
-        if (SDL_GetDisplayBounds(_dsp, &bounds) != 0) {                                                       \
-            yed_msg("SDL_GetDisplayBounds() failed on display %d: %s", _dsp, SDL_GetError());                 \
-        }                                                                                                     \
-        if (SDL_GetDisplayUsableBounds(_dsp, &usable_bounds) != 0) {                                          \
-            yed_msg("SDL_GetDisplayUsableBounds() failed on display %d: %s", _dsp, SDL_GetError());           \
-        }                                                                                                     \
-        if (SDL_GetDisplayDPI(_dsp, &diagonal_dpi, &horizontal_dpi, &vertical_dpi) != 0) {                    \
-            yed_msg("SDL_GetDisplayDPI() failed on display %d: %s", _dsp, SDL_GetError());                    \
-        }                                                                                                     \
-        yed_msg(                                                                                              \
-            _prefix "Display %d: %s: bounds(%d,%d %dx%d) usable_bounds(%d,%d %dx%d)",                         \
-            _dsp, SDL_GetDisplayName(_dsp),                                                                   \
-            bounds.x, bounds.y, bounds.w, bounds.h,                                                           \
-            usable_bounds.x, usable_bounds.y, usable_bounds.w, usable_bounds.h);                              \
-        yed_msg(_prefix "dpi(diagnoal %g, horizontal %g, vertical %g)",                                       \
-                diagonal_dpi, horizontal_dpi, vertical_dpi);                                                  \
-        SDL_DisplayOrientation orient = SDL_GetDisplayOrientation(_dsp);                                      \
-        char const *orient_str;                                                                               \
-        switch (orient) {                                                                                     \
-        case SDL_ORIENTATION_UNKNOWN:                                                                         \
-            orient_str = "UNKNOWN";                                                                           \
-            break;                                                                                            \
-        case SDL_ORIENTATION_LANDSCAPE:                                                                       \
-            orient_str = "LANDSCAPE";                                                                         \
-            break;                                                                                            \
-        case SDL_ORIENTATION_LANDSCAPE_FLIPPED:                                                               \
-            orient_str = "LANDSCAPE_FLIPPED";                                                                 \
-            break;                                                                                            \
-        case SDL_ORIENTATION_PORTRAIT:                                                                        \
-            orient_str = "PORTRAIT";                                                                          \
-            break;                                                                                            \
-        case SDL_ORIENTATION_PORTRAIT_FLIPPED:                                                                \
-            orient_str = "PORTRAIT_FLIPPED";                                                                  \
-            break;                                                                                            \
-        }                                                                                                     \
-        yed_msg(_prefix "orientation %s", orient_str);                                                        \
-        yed_msg(_prefix ":: Display modes");                                                                  \
-        SDL_DisplayMode mode = {0};                                                                           \
-        for (int mod = 0; mod < SDL_GetNumDisplayModes(_dsp); mod++) {                                        \
-            if (SDL_GetDisplayMode(_dsp, mod, &mode) != 0) {                                                  \
-                yed_msg("SDL_GetDisplayMode() failed on display %d, mode %d: %s", _dsp, mod, SDL_GetError()); \
-                continue;                                                                                     \
-            }                                                                                                 \
-            SHOW_DISPLAY_MODE(_prefix "  ", &mode);                                                           \
-        }                                                                                                     \
-        if (SDL_GetDesktopDisplayMode(_dsp, &mode) != 0) {                                                    \
-            yed_msg("SDL_GetDesktopDisplayMode() failed on display %d: %s", _dsp, SDL_GetError());            \
-            continue;                                                                                         \
-        }                                                                                                     \
-        SHOW_DISPLAY_MODE(_prefix "Desktop display mode: ", &mode);                                           \
-        if (SDL_GetCurrentDisplayMode(_dsp, &mode) != 0) {                                                    \
-            yed_msg("SDL_GetCurrentDisplayMode() failed on display %d: %s", _dsp, SDL_GetError());            \
-            continue;                                                                                         \
-        }                                                                                                     \
-        SHOW_DISPLAY_MODE(_prefix "Current display mode: ", &mode);                                           \
+#define SHOW_DISPLAY(_prefix, _dsp)                                                                    \
+    do {                                                                                               \
+        SDL_Rect bounds = {0};                                                                         \
+        SDL_Rect usable_bounds = {0};                                                                  \
+        float content_scale = SDL_GetDisplayContentScale(_dsp);                                        \
+        if (!SDL_GetDisplayBounds(_dsp, &bounds)) {                                                    \
+            yed_msg("SDL_GetDisplayBounds() failed on display %u: %s", _dsp, SDL_GetError());          \
+        }                                                                                              \
+        if (!SDL_GetDisplayUsableBounds(_dsp, &usable_bounds)) {                                       \
+            yed_msg("SDL_GetDisplayUsableBounds() failed on display %u: %s", _dsp, SDL_GetError());    \
+        }                                                                                              \
+        yed_msg(                                                                                       \
+            _prefix "Display %u: %s: bounds(%d,%d %dx%d) usable_bounds(%d,%d %dx%d)",                  \
+            _dsp, SDL_GetDisplayName(_dsp),                                                            \
+            bounds.x, bounds.y, bounds.w, bounds.h,                                                    \
+            usable_bounds.x, usable_bounds.y, usable_bounds.w, usable_bounds.h);                       \
+        yed_msg(_prefix "content scale %g", content_scale);                                            \
+        SDL_DisplayOrientation orient = SDL_GetCurrentDisplayOrientation(_dsp);                        \
+        char const *orient_str = "UNKNOWN";                                                            \
+        switch (orient) {                                                                              \
+        case SDL_ORIENTATION_UNKNOWN:                                                                  \
+            orient_str = "UNKNOWN";                                                                    \
+            break;                                                                                     \
+        case SDL_ORIENTATION_LANDSCAPE:                                                                \
+            orient_str = "LANDSCAPE";                                                                  \
+            break;                                                                                     \
+        case SDL_ORIENTATION_LANDSCAPE_FLIPPED:                                                        \
+            orient_str = "LANDSCAPE_FLIPPED";                                                          \
+            break;                                                                                     \
+        case SDL_ORIENTATION_PORTRAIT:                                                                 \
+            orient_str = "PORTRAIT";                                                                   \
+            break;                                                                                     \
+        case SDL_ORIENTATION_PORTRAIT_FLIPPED:                                                         \
+            orient_str = "PORTRAIT_FLIPPED";                                                           \
+            break;                                                                                     \
+        }                                                                                              \
+        yed_msg(_prefix "orientation %s", orient_str);                                                 \
+        yed_msg(_prefix ":: Display modes");                                                           \
+        int mode_count = 0;                                                                            \
+        SDL_DisplayMode **modes = SDL_GetFullscreenDisplayModes(_dsp, &mode_count);                    \
+        if (modes == NULL) {                                                                           \
+            yed_msg("SDL_GetFullscreenDisplayModes() failed on display %u: %s", _dsp, SDL_GetError()); \
+        } else {                                                                                       \
+            for (int mod = 0; mod < mode_count; mod++) {                                               \
+                SHOW_DISPLAY_MODE(_prefix "  ", modes[mod]);                                           \
+            }                                                                                          \
+            SDL_free(modes);                                                                           \
+        }                                                                                              \
+        SDL_DisplayMode const *mode = SDL_GetDesktopDisplayMode(_dsp);                                 \
+        if (mode == NULL) {                                                                            \
+            yed_msg("SDL_GetDesktopDisplayMode() failed on display %u: %s", _dsp, SDL_GetError());     \
+        } else {                                                                                       \
+            SHOW_DISPLAY_MODE(_prefix "Desktop display mode: ", mode);                                 \
+        }                                                                                              \
+        mode = SDL_GetCurrentDisplayMode(_dsp);                                                        \
+        if (mode == NULL) {                                                                            \
+            yed_msg("SDL_GetCurrentDisplayMode() failed on display %u: %s", _dsp, SDL_GetError());     \
+        } else {                                                                                       \
+            SHOW_DISPLAY_MODE(_prefix "Current display mode: ", mode);                                 \
+        }                                                                                              \
     } while (0)
-#define SHOW_RENDERER(_prefix, _renderer)                                                                                       \
-    do {                                                                                                                        \
-        yed_msg(_prefix "Driver %s: SOFTWARE=%d ACCELERATED=%d PRESENTVSYNC=%d TARGETTEXTURE=%d",                               \
-                (_renderer)->name,                                                                                              \
-                !!((_renderer)->flags & SDL_RENDERER_SOFTWARE),                                                                 \
-                !!((_renderer)->flags & SDL_RENDERER_ACCELERATED),                                                              \
-                !!((_renderer)->flags & SDL_RENDERER_PRESENTVSYNC),                                                             \
-                !!((_renderer)->flags & SDL_RENDERER_TARGETTEXTURE));                                                           \
-        if ((_renderer)->max_texture_width != 0 || (_renderer)->max_texture_height != 0) {                                      \
-            yed_msg(_prefix "       Max texture size: %dx%d", (_renderer)->max_texture_width, (_renderer)->max_texture_height); \
-        } else {                                                                                                                \
-            yed_msg(_prefix "       Max texture size: No known limit");                                                         \
-        }                                                                                                                       \
+#define SHOW_RENDERER(_prefix, _renderer)                                                           \
+    do {                                                                                            \
+        SDL_PropertiesID properties = SDL_GetRendererProperties(_renderer);                         \
+        Sint64 max_texture_size = SDL_GetNumberProperty(                                            \
+            properties, SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0);                              \
+        Sint64 vsync = SDL_GetNumberProperty(properties, SDL_PROP_RENDERER_VSYNC_NUMBER, 0);        \
+        yed_msg(_prefix "Driver %s: vsync=%lld", SDL_GetRendererName(_renderer), (long long)vsync); \
+        if (max_texture_size != 0) {                                                                \
+            yed_msg(_prefix "       Max texture size: %lldx%lld",                                   \
+                    (long long)max_texture_size, (long long)max_texture_size);                      \
+        } else {                                                                                    \
+            yed_msg(_prefix "       Max texture size: No known limit");                             \
+        }                                                                                           \
     } while (0)
 
 static void show_system_info(void) {
@@ -171,17 +167,19 @@ static void show_system_info(void) {
     }
     yed_msg(":: Current video driver: %s", SDL_GetCurrentVideoDriver());
     yed_msg(":: Available displays");
-    for (int dsp = 0; dsp < SDL_GetNumVideoDisplays(); dsp++) {
-        SHOW_DISPLAY(" > ", dsp);
+    int display_count = 0;
+    SDL_DisplayID *displays = SDL_GetDisplays(&display_count);
+    if (displays == NULL) {
+        yed_msg("SDL_GetDisplays() failed: %s", SDL_GetError());
+    } else {
+        for (int i = 0; i < display_count; i++) {
+            SHOW_DISPLAY(" > ", displays[i]);
+        }
+        SDL_free(displays);
     }
     yed_msg(":: Available render drivers");
     for (int i = 0; i < SDL_GetNumRenderDrivers(); i++) {
-        SDL_RendererInfo info;
-        if (SDL_GetRenderDriverInfo(i, &info) != 0) {
-            yed_msg("SDL_GetRenderDriverInfo() failed for driver %d: %s", i, SDL_GetError());
-            continue;
-        }
-        SHOW_RENDERER(" > ", &info);
+        yed_msg(" > Driver %s", SDL_GetRenderDriver(i));
     }
 }
 static void show_window_info(SDL_Window *window) {
@@ -189,19 +187,19 @@ static void show_window_info(SDL_Window *window) {
     yed_msg("= Window information");
     yed_msg("================================================================");
 
-    int dsp = SDL_GetWindowDisplayIndex(window);
-    if (dsp < 0) {
-        yed_msg("SDL_GetWindowDisplayIndex() failed: %s", SDL_GetError());
+    SDL_DisplayID dsp = SDL_GetDisplayForWindow(window);
+    if (dsp == 0) {
+        yed_msg("SDL_GetDisplayForWindow() failed: %s", SDL_GetError());
     } else {
         yed_msg(":: Associated display");
         SHOW_DISPLAY(" > ", dsp);
     }
 
-    SDL_DisplayMode mode = {0};
-    if (SDL_GetWindowDisplayMode(window, &mode) != 0) {
-        yed_msg("SDL_GetWindowDisplayMode() failed: %s", SDL_GetError());
+    SDL_DisplayMode const *mode = SDL_GetWindowFullscreenMode(window);
+    if (mode == NULL) {
+        yed_msg("SDL_GetWindowFullscreenMode() failed: %s", SDL_GetError());
     } else {
-        SHOW_DISPLAY_MODE(":: Current window display mode: ", &mode);
+        SHOW_DISPLAY_MODE(":: Current window display mode: ", mode);
     }
 }
 static void show_renderer_info(SDL_Renderer *renderer) {
@@ -209,42 +207,36 @@ static void show_renderer_info(SDL_Renderer *renderer) {
     yed_msg("= Renderer information");
     yed_msg("================================================================");
 
-    SDL_RendererInfo info;
-    if (SDL_GetRendererInfo(renderer, &info) != 0) {
-        yed_msg("SDL_GetRendererInfo() failed: %s", SDL_GetError());
-        return;
-    }
-    SHOW_RENDERER("", &info);
+    SHOW_RENDERER("", renderer);
 }
 
 int main(int argc, char **argv) {
     int res = 1;
     yed_msg("Welcome to YED");
 
-    SDL_version ver_info;
-    SDL_GetVersion(&ver_info);
-    yed_msg("SDL version (compiled): %d.%d.%d", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL);
-    yed_msg("SDL version (runtime):  %d.%d.%d", ver_info.major, ver_info.minor, ver_info.patch);
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+    int ver_info = SDL_GetVersion();
+    yed_msg("SDL version (compiled): %d.%d.%d", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
+    yed_msg("SDL version (runtime):  %d.%d.%d", SDL_VERSIONNUM_MAJOR(ver_info), SDL_VERSIONNUM_MINOR(ver_info), SDL_VERSIONNUM_MICRO(ver_info));
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
         yed_msg("SDL_Init() failed: %s", SDL_GetError());
         goto out;
     }
     yed_msg("SDL_Init() OK");
     show_system_info();
 
-    s_window = SDL_CreateWindow("YED", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_SHOWN);
+    s_window = SDL_CreateWindow("YED", WINDOW_WIDTH, WINDOW_HEIGHT, 0);
     if (s_window == NULL) {
         yed_msg("SDL_CreateWindow() failed: %s", SDL_GetError());
         goto out;
     }
     yed_msg("SDL_CreateWindow() OK");
+    if (!SDL_StartTextInput(s_window)) {
+        yed_msg("SDL_StartTextInput() failed: %s", SDL_GetError());
+        goto out;
+    }
     show_window_info(s_window);
 
-    s_renderer = SDL_CreateRenderer(s_window, -1, SDL_RENDERER_ACCELERATED);
-    if (s_renderer == NULL) {
-        yed_msg("SDL_CreateRenderer() failed with H/W accel: %s - Trying again without one", SDL_GetError());
-        s_renderer = SDL_CreateRenderer(s_window, -1, SDL_RENDERER_SOFTWARE);
-    }
+    s_renderer = SDL_CreateRenderer(s_window, NULL);
     if (s_renderer == NULL) {
         yed_msg("SDL_CreateRenderer() failed: %s", SDL_GetError());
         goto out;
@@ -274,6 +266,9 @@ int main(int argc, char **argv) {
 out:
     yed_msg("Shutting down editor system");
     yed_draw_deinit();
+    if (s_window != NULL) {
+        SDL_StopTextInput(s_window);
+    }
     SDL_DestroyRenderer(s_renderer);
     SDL_DestroyWindow(s_window);
     SDL_Quit();

@@ -2,33 +2,38 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 #include "yed_util.h"
-#include <SDL.h>
-#include <SDL_render.h>
-#include <SDL_ttf.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_pixels.h>
+#include <SDL3/SDL_rect.h>
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_surface.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <limits.h>
 
 static const int FONT_SIZE = 16;
 static TTF_Font *s_font = NULL;
 
 int yed_draw_measure_text_width(const char *text) {
-    int count, extent;
-    if (TTF_MeasureUTF8(s_font, text, INT_MAX, &extent, &count) < 0) {
+    int extent;
+    if (!TTF_MeasureString(s_font, text, 0, 0, &extent, NULL)) {
         return 0;
     }
     return extent;
 }
 int yed_draw_get_line_height(void) {
-    return TTF_FontLineSkip(s_font);
+    return TTF_GetFontLineSkip(s_font);
 }
 void yed_draw_text(SDL_Renderer *renderer, const char *text, int x, int y, SDL_Color color) {
     if (text[0] == 0) {
         return;
     }
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(s_font, text, color);
+    SDL_Surface *surface = TTF_RenderText_Blended(s_font, text, 0, color);
     SDL_Texture *texture;
-    SDL_Rect dest;
+    SDL_FRect dest;
     if (surface == NULL) {
-        yed_msg("TTF_RenderUTF8_Blended() failed: %s", TTF_GetError());
+        yed_msg("TTF_RenderUTF8_Blended() failed: %s", SDL_GetError());
         return;
     }
     texture = SDL_CreateTextureFromSurface(renderer, surface);
@@ -36,26 +41,26 @@ void yed_draw_text(SDL_Renderer *renderer, const char *text, int x, int y, SDL_C
     dest.y = y;
     dest.w = surface->w;
     dest.h = surface->h;
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
     if (texture == NULL) {
         yed_msg("SDL_CreateTextureFromSurface() failed: %s", SDL_GetError());
         return;
     }
-    SDL_RenderCopy(renderer, texture, NULL, &dest);
+    SDL_RenderTexture(renderer, texture, NULL, &dest);
     SDL_DestroyTexture(texture);
 }
-void yed_draw_filled_rect(SDL_Renderer *renderer, SDL_Rect const *rect, SDL_Color const *color) {
+void yed_draw_filled_rect(SDL_Renderer *renderer, SDL_FRect const *rect, SDL_Color const *color) {
     SDL_SetRenderDrawColor(renderer, color->r, color->g, color->b, color->a);
     SDL_RenderFillRect(renderer, rect);
 }
 bool yed_draw_init(void) {
-    if (TTF_Init() != 0) {
-        yed_msg("TTF_Init() failed: %s", TTF_GetError());
+    if (!TTF_Init()) {
+        yed_msg("TTF_Init() failed: %s", SDL_GetError());
         goto out;
     }
-    s_font = TTF_OpenFontIndex("./assets/NotoSansMono-Regular.ttf", FONT_SIZE, 0);
+    s_font = TTF_OpenFont("./assets/NotoSansMono-Regular.ttf", FONT_SIZE);
     if (s_font == NULL) {
-        yed_msg("TTF_OpenFontIndex() failed: %s", TTF_GetError());
+        yed_msg("TTF_OpenFontIndex() failed: %s", SDL_GetError());
         goto out;
     }
     return true;

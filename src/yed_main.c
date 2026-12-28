@@ -97,7 +97,7 @@ static void main_loop(void) {
             _dsp, SDL_GetDisplayName(_dsp),                                                            \
             bounds.x, bounds.y, bounds.w, bounds.h,                                                    \
             usable_bounds.x, usable_bounds.y, usable_bounds.w, usable_bounds.h);                       \
-        yed_msg(_prefix "content scale %g", content_scale);                                            \
+        yed_msg(_prefix "Content scale: %g", content_scale);                                           \
         SDL_DisplayOrientation orient = SDL_GetCurrentDisplayOrientation(_dsp);                        \
         char const *orient_str = "UNKNOWN";                                                            \
         switch (orient) {                                                                              \
@@ -117,7 +117,7 @@ static void main_loop(void) {
             orient_str = "PORTRAIT_FLIPPED";                                                           \
             break;                                                                                     \
         }                                                                                              \
-        yed_msg(_prefix "orientation %s", orient_str);                                                 \
+        yed_msg(_prefix "Orientation: %s", orient_str);                                                \
         yed_msg(_prefix ":: Display modes");                                                           \
         int mode_count = 0;                                                                            \
         SDL_DisplayMode **modes = SDL_GetFullscreenDisplayModes(_dsp, &mode_count);                    \

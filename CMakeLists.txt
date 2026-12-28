@@ -31,7 +31,7 @@ if(EMSCRIPTEN)
         "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/assets@/assets"
     )
 else()
-    set(CMAKE_C_CLANG_TIDY "clang-tidy")
+    set_property(TARGET yed PROPERTY C_CLANG_TIDY clang-tidy)
     find_package(PkgConfig REQUIRED)
 
     pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)

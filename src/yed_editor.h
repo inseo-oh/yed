@@ -27,4 +27,4 @@ typedef struct {
 
 YED_MUST_USE bool yed_editor_load_string(YED_EDITOR *self, char const *str);
 void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer);
-void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event);
+void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event, SDL_Point viewport_origin);

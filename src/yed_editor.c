@@ -302,8 +302,6 @@ static long cursor_pos_to_pixel_left(YED_EDITOR *self, YED_EDITOR_CURSOR const *
     return pixel_left;
 }
 void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-    SDL_RenderClear(renderer);
     long line_height = yed_draw_get_line_height();
 
     int cursor_line = self->cursor.line;
@@ -319,16 +317,16 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
         yed_draw_text(renderer, num_str, line_number_area_width - EDITOR_LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? EDITOR_LINE_NUM_COLOR : EDITOR_CURRENT_LINE_NUM_COLOR);
     }
 
-    int render_width;
-    if (!SDL_GetCurrentRenderOutputSize(renderer, &render_width, NULL)) {
-        yed_msg("SDL_GetRendererOutputSize() failed: %s", SDL_GetError());
+    SDL_Rect viewport;
+    if (!SDL_GetRenderViewport(renderer, &viewport)) {
+        yed_msg("SDL_GetRenderViewport() failed: %s", SDL_GetError());
         return;
     }
     // Draw lines ==============================================================
     for (long i = 0; i < arrlen(self->lines); i++) {
         if (i == cursor_line) {
             // Draw line background ============================================
-            SDL_FRect box_rect = {line_number_area_width, i * line_height, render_width - line_number_area_width, line_height};
+            SDL_FRect box_rect = {line_number_area_width, i * line_height, viewport.w - line_number_area_width, line_height};
             yed_draw_filled_rect(renderer, &box_rect, &EDITOR_CURRENT_LINE_BG_COLOR);
         }
 
@@ -540,7 +538,7 @@ static YED_MENU_ITEM const RMB_MENU_ITEMS[] = {
 };
 static YED_MENU const RMB_MENU = {RMB_MENU_ITEMS, sizeof(RMB_MENU_ITEMS) / sizeof(*RMB_MENU_ITEMS)};
 
-void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
+void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event, SDL_Point viewport_origin) {
     s_active_editor = self;
     switch (event->type) {
     case SDL_EVENT_KEY_DOWN:
@@ -619,7 +617,7 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         self->cursor = mouse_pos_to_cursor(self, event->button.x, event->button.y);
         if (event->button.button == SDL_BUTTON_RIGHT) {
-            yed_menu_open(&RMB_MENU, event->button.x, event->button.y);
+            yed_menu_open(&RMB_MENU, event->button.x + viewport_origin.x, event->button.y + viewport_origin.y);
         } else if (event->button.clicks == 1) {
             self->select_cursor_start = self->cursor;
             self->select_cursor_end = self->cursor;
@@ -647,7 +645,7 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
         break;
     case SDL_EVENT_MOUSE_MOTION:
         if (self->mouse_button_down) {
-            self->select_cursor_end = mouse_pos_to_cursor(self, event->button.x, event->button.y);
+            self->select_cursor_end = mouse_pos_to_cursor(self, event->motion.x, event->motion.y);
             self->is_selected = true;
         }
         break;

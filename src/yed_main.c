@@ -5,6 +5,7 @@
 #include "yed_draw.h"
 #include "yed_editor.h"
 #include "yed_menu.h"
+#include "yed_topmenu.h"
 #include "yed_util.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
@@ -12,10 +13,12 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_pixels.h>
 #include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_surface.h>
 #include <SDL3/SDL_version.h>
 #include <SDL3/SDL_video.h>
 #include <stdbool.h>
@@ -23,6 +26,20 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
+
+static void dummy_action(void) {
+}
+static YED_MENU_ITEM const SAMPLE_MENU_ITEMS[] = {
+    {"Copy", YED_MENU_ACTION_EXECUTE, dummy_action, SDLK_C, SDL_KMOD_CTRL},
+    {"Cut", YED_MENU_ACTION_EXECUTE, dummy_action, SDLK_X, SDL_KMOD_CTRL},
+    {"Paste", YED_MENU_ACTION_EXECUTE, dummy_action, SDLK_V, SDL_KMOD_CTRL},
+};
+static YED_MENU const SAMPLE_MENU = {SAMPLE_MENU_ITEMS, sizeof(SAMPLE_MENU_ITEMS) / sizeof(*SAMPLE_MENU_ITEMS)};
+
+static YED_TOPMENU_ITEM const SAMPLE_TOPMENU_ITEMS[] = {
+    {"Edit", &SAMPLE_MENU},
+};
+static YED_TOPMENU const SAMPLE_TOPMENU = {SAMPLE_TOPMENU_ITEMS, sizeof(SAMPLE_TOPMENU_ITEMS) / sizeof(*SAMPLE_TOPMENU_ITEMS)};
 
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
@@ -34,8 +51,46 @@ static SDL_Renderer *s_renderer = NULL;
 static bool s_run = true;
 #endif
 
+static SDL_Rect compute_topmenu_viewport(SDL_Renderer *renderer) {
+    int render_width = 0;
+    int render_height = 0;
+    if (!SDL_GetCurrentRenderOutputSize(renderer, &render_width, &render_height)) {
+        yed_msg("SDL_GetRendererOutputSize() failed: %s", SDL_GetError());
+    }
+    SDL_Rect v = {0, 0, render_width, yed_draw_get_line_height()};
+    return v;
+}
+static SDL_Rect compute_editor_viewport(SDL_Renderer *renderer) {
+    int render_width = 0;
+    int render_height = 0;
+    if (!SDL_GetCurrentRenderOutputSize(renderer, &render_width, &render_height)) {
+        yed_msg("SDL_GetRendererOutputSize() failed: %s", SDL_GetError());
+    }
+    SDL_Rect topmenu_viewport = compute_topmenu_viewport(renderer);
+    SDL_Rect v = {0, topmenu_viewport.h, render_width, render_height - topmenu_viewport.h};
+    return v;
+}
+
 static void render_frame(SDL_Renderer *renderer) {
+    int render_width;
+    int render_height;
+    if (!SDL_GetCurrentRenderOutputSize(renderer, &render_width, &render_height)) {
+        yed_msg("SDL_GetRendererOutputSize() failed: %s", SDL_GetError());
+        return;
+    }
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+
+    // Top menu ================================================================
+    SDL_Rect topmenu_viewport = compute_topmenu_viewport(renderer);
+    SDL_SetRenderViewport(renderer, &topmenu_viewport);
+    yed_topmenu_render(&SAMPLE_TOPMENU, renderer);
+    // Editor ==================================================================
+    SDL_Rect editor_viewport = compute_editor_viewport(renderer);
+    SDL_SetRenderViewport(renderer, &editor_viewport);
     yed_editor_render(&s_editor, renderer);
+    // Menu ====================================================================
+    SDL_SetRenderViewport(renderer, NULL);
     yed_menu_render(renderer);
 }
 
@@ -58,9 +113,44 @@ static void main_loop(void) {
             s_run = false;
 #endif
             return;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (!yed_menu_handle_event(&event)) {
+                SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
+                SDL_Rect editor_viewport = compute_editor_viewport(s_renderer);
+                SDL_Point point = {event.button.x, event.button.y};
+                bool is_editor_release = event.type == SDL_EVENT_MOUSE_BUTTON_UP && s_editor.mouse_button_down;
+                yed_topmenu_handle_event(&SAMPLE_TOPMENU, &topmenu_viewport, &event);
+                if (SDL_PointInRect(&point, &editor_viewport) || is_editor_release) {
+                    event.button.x -= editor_viewport.x;
+                    event.button.y -= editor_viewport.y;
+                    SDL_Point viewport_origin = {editor_viewport.x, editor_viewport.y};
+                    yed_editor_handle_event(&s_editor, &event, viewport_origin);
+                }
+            }
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            if (!yed_menu_handle_event(&event)) {
+                SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
+                SDL_Rect editor_viewport = compute_editor_viewport(s_renderer);
+                SDL_Point point = {event.motion.x, event.motion.y};
+                yed_topmenu_handle_event(&SAMPLE_TOPMENU, &topmenu_viewport, &event);
+                if (SDL_PointInRect(&point, &editor_viewport) || s_editor.mouse_button_down) {
+                    event.motion.x -= editor_viewport.x;
+                    event.motion.y -= editor_viewport.y;
+                    if (event.motion.y < 0) {
+                        event.motion.y = 0;
+                    }
+                    SDL_Point viewport_origin = {editor_viewport.x, editor_viewport.y};
+                    yed_editor_handle_event(&s_editor, &event, viewport_origin);
+                }
+            }
+            break;
         default:
             if (!yed_menu_handle_event(&event)) {
-                yed_editor_handle_event(&s_editor, &event);
+                SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
+                yed_topmenu_handle_event(&SAMPLE_TOPMENU, &topmenu_viewport, &event);
+                yed_editor_handle_event(&s_editor, &event, (SDL_Point){0, 0});
             }
         }
         render_frame(s_renderer);

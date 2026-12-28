@@ -141,7 +141,12 @@ bool yed_menu_handle_event(SDL_Event const *event) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         long menu_idx = mouse_pos_to_menu_idx(event->button.x, event->button.y);
         if (menu_idx != -1) {
-            yed_msg("Clicked menu %ld", menu_idx);
+            YED_MENU_ITEM const *item = &s_active_menu->items[menu_idx];
+            switch (item->action_type) {
+            case YED_MENU_ACTION_EXECUTE:
+                item->action_value();
+                break;
+            }
             s_active_menu = NULL;
             return true;
         }

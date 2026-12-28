@@ -4,12 +4,15 @@
 #include "yed_editor.h"
 #include "thirdparty/stb_ds.h"
 #include "yed_draw.h"
+#include "yed_menu.h"
 #include "yed_prefs.h"
 #include "yed_util.h"
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_stdinc.h>
@@ -191,7 +194,12 @@ YED_MUST_USE static bool remove_selected_chars(YED_EDITOR *self) {
         return false;
     }
     // Append last line's contents to first line
-    char *substr = yed_str_substr_from(self->lines[last->line].contents, last->column);
+    char *substr;
+    if (last->column == strlen(self->lines[last->line].contents)) {
+        substr = yed_str_substr_from(self->lines[last->line].contents, last->column);
+    } else {
+        substr = yed_str_substr_from(self->lines[last->line].contents, last->column + 1);
+    }
     if (substr == NULL) {
         return false;
     }
@@ -207,6 +215,45 @@ YED_MUST_USE static bool remove_selected_chars(YED_EDITOR *self) {
         arrdel(self->lines, first->line + 1);
     }
     return true;
+}
+YED_MUST_USE static char *get_selected_chars(YED_EDITOR *self) {
+    YED_EDITOR_CURSOR const *first = select_cursor_first(self);
+    YED_EDITOR_CURSOR const *last = select_cursor_last(self);
+    if (first->line == last->line) {
+        return yed_str_substr(self->lines[first->line].contents, first->column, last->column - first->column + 1);
+    }
+    // Get first line's contents
+    char *s = yed_str_substr(self->lines[first->line].contents, first->column, strlen(self->lines[first->line].contents) - first->column);
+    if (s == NULL) {
+        goto fail;
+    }
+    if (!yed_str_push_char(&s, '\n')) {
+        goto fail;
+    }
+    // Append in-between lines
+    long lines_to_add = last->line - first->line - 1;
+    for (long i = 0; i < lines_to_add; i++) {
+        if (!yed_str_push(&s, self->lines[first->line + 1 + i].contents)) {
+            goto fail;
+        }
+        if (!yed_str_push_char(&s, '\n')) {
+            goto fail;
+        }
+    }
+    // Append last line
+    char *temp = yed_str_substr(self->lines[last->line].contents, 0, last->column + 1);
+    if (temp == NULL) {
+        goto fail;
+    }
+    if (!yed_str_push(&s, temp)) {
+        free(temp);
+        goto fail;
+    }
+    free(temp);
+    return s;
+fail:
+    free(s);
+    return NULL;
 }
 
 //==============================================================================
@@ -347,7 +394,154 @@ void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer) {
 //==============================================================================
 // Event handling
 //==============================================================================
+
+static YED_EDITOR *s_active_editor;
+static void copy_action(void) {
+    if (!s_active_editor->is_selected) {
+        return;
+    }
+    char *s = get_selected_chars(s_active_editor);
+    if (s == NULL) {
+        yed_msg("Ran out of memory - could not get selected characters");
+        return;
+    }
+    if (!SDL_SetClipboardText(s)) {
+        yed_msg("SDL_SetClipboardText() failed: %s", SDL_GetError());
+        free(s);
+        return;
+    }
+    free(s);
+}
+static void cut_action(void) {
+    if (!s_active_editor->is_selected) {
+        return;
+    }
+    char *s = get_selected_chars(s_active_editor);
+    if (s == NULL) {
+        yed_msg("Ran out of memory - could not get selected characters");
+        return;
+    }
+    if (!SDL_SetClipboardText(s)) {
+        yed_msg("SDL_SetClipboardText() failed: %s", SDL_GetError());
+        free(s);
+        return;
+    }
+    free(s);
+    s_active_editor->is_selected = false;
+    if (!remove_selected_chars(s_active_editor)) {
+        yed_msg("Ran out of memory - could not remove characters");
+    }
+}
+static void paste_action(void) {
+    char *text = SDL_GetClipboardText();
+    if (text == NULL) {
+        yed_msg("SDL_GetClipboardText() failed: %s", SDL_GetError());
+        return;
+    }
+    YED_EDITOR *editor = s_active_editor;
+    if (editor == NULL) {
+        SDL_free(text);
+        return;
+    }
+    if (editor->is_selected) {
+        editor->is_selected = false;
+        if (!remove_selected_chars(editor)) {
+            yed_msg("Ran out of memory - could not remove selection");
+            SDL_free(text);
+            return;
+        }
+    }
+    if (*text == 0) {
+        SDL_free(text);
+        return;
+    }
+
+    long line_index = editor->cursor.line;
+    long column = editor->cursor.column;
+    char *first_line_suffix = yed_str_substr_from(editor->lines[line_index].contents, column);
+    if (first_line_suffix == NULL) {
+        yed_msg("Ran out of memory - could not paste clipboard text");
+        goto fail;
+    }
+    char **lines = NULL;
+    char const *line_start = text;
+    while (1) {
+        char const *line_end = strchr(line_start, '\n');
+        bool has_newline = line_end != NULL;
+        if (!has_newline) {
+            line_end = &line_start[strlen(line_start)];
+        }
+        size_t len = line_end - line_start;
+        char *line = calloc(len + 1, sizeof(*line));
+        if (line == NULL) {
+            yed_msg("Ran out of memory - could not paste clipboard text");
+            goto fail;
+        }
+        memcpy(line, line_start, len);
+        arrpush(lines, line);
+        if (!has_newline) {
+            break;
+        }
+        line_start = line_end + 1;
+    }
+
+    char *first_line_text = yed_str_substr(editor->lines[line_index].contents, 0, column);
+    if (first_line_text == NULL || !yed_str_push(&first_line_text, lines[0])) {
+        yed_msg("Ran out of memory - could not paste clipboard text");
+        free(first_line_text);
+        goto fail;
+    }
+    if (arrlen(lines) == 1) {
+        if (!yed_str_push(&first_line_text, first_line_suffix)) {
+            yed_msg("Ran out of memory - could not paste clipboard text");
+            free(first_line_text);
+            goto fail;
+        }
+    } else if (!yed_str_push(&lines[arrlen(lines) - 1], first_line_suffix)) {
+        yed_msg("Ran out of memory - could not paste clipboard text");
+        free(first_line_text);
+        goto fail;
+    }
+    free(editor->lines[line_index].contents);
+    editor->lines[line_index].contents = first_line_text;
+    for (long i = 1; i < arrlen(lines); i++) {
+        if (!line_insert(editor, lines[i], line_index + i)) {
+            yed_msg("Ran out of memory - could not paste clipboard text");
+            break;
+        }
+    }
+    if (arrlen(lines) == 1) {
+        editor->cursor.line = line_index;
+        editor->cursor.column = column + strlen(lines[0]);
+    } else {
+        editor->cursor.line = line_index + arrlen(lines) - 1;
+        editor->cursor.column = strlen(lines[arrlen(lines) - 1]) - strlen(first_line_suffix);
+    }
+    for (long i = 0; i < arrlen(lines); i++) {
+        free(lines[i]);
+    }
+    arrfree(lines);
+    free(first_line_suffix);
+    SDL_free(text);
+    return;
+fail:
+    for (long i = 0; i < arrlen(lines); i++) {
+        free(lines[i]);
+    }
+    arrfree(lines);
+    free(first_line_suffix);
+    SDL_free(text);
+}
+
+static YED_MENU_ITEM const RMB_MENU_ITEMS[] = {
+    {"Copy", YED_MENU_ACTION_EXECUTE, copy_action, SDLK_C, SDL_KMOD_CTRL},
+    {"Cut", YED_MENU_ACTION_EXECUTE, cut_action, SDLK_X, SDL_KMOD_CTRL},
+    {"Paste", YED_MENU_ACTION_EXECUTE, paste_action, SDLK_V, SDL_KMOD_CTRL},
+};
+static YED_MENU const RMB_MENU = {RMB_MENU_ITEMS, sizeof(RMB_MENU_ITEMS) / sizeof(*RMB_MENU_ITEMS)};
+
 void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
+    s_active_editor = self;
     switch (event->type) {
     case SDL_EVENT_KEY_DOWN:
         // NOTE: We also accept KP inputs, because Safari loves to do them for *some reason*.
@@ -424,7 +618,9 @@ void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event) {
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         self->cursor = mouse_pos_to_cursor(self, event->button.x, event->button.y);
-        if (event->button.clicks == 1) {
+        if (event->button.button == SDL_BUTTON_RIGHT) {
+            yed_menu_open(&RMB_MENU, event->button.x, event->button.y);
+        } else if (event->button.clicks == 1) {
             self->select_cursor_start = self->cursor;
             self->select_cursor_end = self->cursor;
             self->is_selected = false;

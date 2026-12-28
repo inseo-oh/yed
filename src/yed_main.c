@@ -24,13 +24,6 @@
 #include <emscripten.h>
 #endif
 
-static YED_MENU_ITEM const SAMPLE_MENU_ITEMS[] = {
-    {"Copy", SDLK_C, SDL_KMOD_CTRL},
-    {"Cut", SDLK_X, SDL_KMOD_CTRL},
-    {"Paste", SDLK_V, SDL_KMOD_CTRL},
-};
-static YED_MENU const SAMPLE_MENU = {SAMPLE_MENU_ITEMS, sizeof(SAMPLE_MENU_ITEMS) / sizeof(*SAMPLE_MENU_ITEMS)};
-
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
 
@@ -66,9 +59,7 @@ static void main_loop(void) {
 #endif
             return;
         default:
-            if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_RIGHT) {
-                yed_menu_open(&SAMPLE_MENU, event.button.x, event.button.y);
-            } else if (!yed_menu_handle_event(&event)) {
+            if (!yed_menu_handle_event(&event)) {
                 yed_editor_handle_event(&s_editor, &event);
             }
         }

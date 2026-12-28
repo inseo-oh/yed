@@ -11,8 +11,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+typedef enum {
+    YED_MENU_ACTION_EXECUTE,
+} YED_MENU_ACTION_TYPE;
 typedef struct {
     char const *name;
+    YED_MENU_ACTION_TYPE action_type;
+    void (*action_value)(void);
     SDL_Keycode shortcut_key;
     SDL_Keymod shortcut_key_mod;
 } YED_MENU_ITEM;

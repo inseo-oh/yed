@@ -11,6 +11,7 @@
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 

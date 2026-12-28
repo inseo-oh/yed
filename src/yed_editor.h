@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 #pragma once
+#include "yed_menu.h"
 #include "yed_util.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_events.h>
@@ -28,3 +29,7 @@ typedef struct {
 YED_MUST_USE bool yed_editor_load_string(YED_EDITOR *self, char const *str);
 void yed_editor_render(YED_EDITOR *self, SDL_Renderer *renderer);
 void yed_editor_handle_event(YED_EDITOR *self, SDL_Event const *event, SDL_Point viewport_origin);
+
+extern const YED_MENU_ITEM YED_MENU_ITEM_COPY;
+extern const YED_MENU_ITEM YED_MENU_ITEM_CUT;
+extern const YED_MENU_ITEM YED_MENU_ITEM_PASTE;

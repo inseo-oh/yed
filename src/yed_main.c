@@ -27,19 +27,13 @@
 #include <emscripten.h>
 #endif
 
-static void dummy_action(void) {
-}
-static YED_MENU_ITEM const SAMPLE_MENU_ITEMS[] = {
-    {"Copy", YED_MENU_ACTION_EXECUTE, dummy_action, SDLK_C, SDL_KMOD_CTRL},
-    {"Cut", YED_MENU_ACTION_EXECUTE, dummy_action, SDLK_X, SDL_KMOD_CTRL},
-    {"Paste", YED_MENU_ACTION_EXECUTE, dummy_action, SDLK_V, SDL_KMOD_CTRL},
-};
-static YED_MENU const SAMPLE_MENU = {SAMPLE_MENU_ITEMS, sizeof(SAMPLE_MENU_ITEMS) / sizeof(*SAMPLE_MENU_ITEMS)};
+static YED_MENU_ITEM EDIT_MENU_ITEMS[3];
+static YED_MENU const EDIT_MENU = {EDIT_MENU_ITEMS, sizeof(EDIT_MENU_ITEMS) / sizeof(*EDIT_MENU_ITEMS)};
 
-static YED_TOPMENU_ITEM const SAMPLE_TOPMENU_ITEMS[] = {
-    {"Edit", &SAMPLE_MENU},
+static YED_TOPMENU_ITEM const TOPMENU_ITEMS[] = {
+    {"Edit", &EDIT_MENU},
 };
-static YED_TOPMENU const SAMPLE_TOPMENU = {SAMPLE_TOPMENU_ITEMS, sizeof(SAMPLE_TOPMENU_ITEMS) / sizeof(*SAMPLE_TOPMENU_ITEMS)};
+static YED_TOPMENU const TOPMENU = {TOPMENU_ITEMS, sizeof(TOPMENU_ITEMS) / sizeof(*TOPMENU_ITEMS)};
 
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
@@ -84,7 +78,7 @@ static void render_frame(SDL_Renderer *renderer) {
     // Top menu ================================================================
     SDL_Rect topmenu_viewport = compute_topmenu_viewport(renderer);
     SDL_SetRenderViewport(renderer, &topmenu_viewport);
-    yed_topmenu_render(&SAMPLE_TOPMENU, renderer);
+    yed_topmenu_render(&TOPMENU, renderer);
     // Editor ==================================================================
     SDL_Rect editor_viewport = compute_editor_viewport(renderer);
     SDL_SetRenderViewport(renderer, &editor_viewport);
@@ -120,7 +114,7 @@ static void main_loop(void) {
                 SDL_Rect editor_viewport = compute_editor_viewport(s_renderer);
                 SDL_Point point = {event.button.x, event.button.y};
                 bool is_editor_release = event.type == SDL_EVENT_MOUSE_BUTTON_UP && s_editor.mouse_button_down;
-                yed_topmenu_handle_event(&SAMPLE_TOPMENU, &topmenu_viewport, &event);
+                yed_topmenu_handle_event(&TOPMENU, &topmenu_viewport, &event);
                 if (SDL_PointInRect(&point, &editor_viewport) || is_editor_release) {
                     event.button.x -= editor_viewport.x;
                     event.button.y -= editor_viewport.y;
@@ -134,7 +128,7 @@ static void main_loop(void) {
                 SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
                 SDL_Rect editor_viewport = compute_editor_viewport(s_renderer);
                 SDL_Point point = {event.motion.x, event.motion.y};
-                yed_topmenu_handle_event(&SAMPLE_TOPMENU, &topmenu_viewport, &event);
+                yed_topmenu_handle_event(&TOPMENU, &topmenu_viewport, &event);
                 if (SDL_PointInRect(&point, &editor_viewport) || s_editor.mouse_button_down) {
                     event.motion.x -= editor_viewport.x;
                     event.motion.y -= editor_viewport.y;
@@ -149,7 +143,7 @@ static void main_loop(void) {
         default:
             if (!yed_menu_handle_event(&event)) {
                 SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
-                yed_topmenu_handle_event(&SAMPLE_TOPMENU, &topmenu_viewport, &event);
+                yed_topmenu_handle_event(&TOPMENU, &topmenu_viewport, &event);
                 yed_editor_handle_event(&s_editor, &event, (SDL_Point){0, 0});
             }
         }
@@ -293,6 +287,9 @@ static void show_renderer_info(SDL_Renderer *renderer) {
 
 int main(int argc, char **argv) {
     int res = 1;
+    EDIT_MENU_ITEMS[0] = YED_MENU_ITEM_COPY;
+    EDIT_MENU_ITEMS[1] = YED_MENU_ITEM_CUT;
+    EDIT_MENU_ITEMS[2] = YED_MENU_ITEM_PASTE;
     yed_msg("Welcome to YED");
 
     int ver_info = SDL_GetVersion();

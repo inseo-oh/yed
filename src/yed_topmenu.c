@@ -8,6 +8,7 @@
 #include "yed_util.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
 #include <string.h>
@@ -46,6 +47,16 @@ void yed_topmenu_handle_event(YED_TOPMENU const *self, SDL_Rect const *viewport,
     case SDL_EVENT_MOUSE_MOTION:
         point.x = event->motion.x;
         point.y = event->motion.y;
+        break;
+    case SDL_EVENT_KEY_DOWN:
+        for (long i = 0; i < self->len; i++) {
+            YED_MENU const *menu = self->items[i].menu;
+            for (long j = 0; j < menu->len; j++) {
+                if (menu->items[j].shortcut_key == event->key.key && (menu->items[j].shortcut_key_mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT)) & event->key.mod) {
+                    yed_msg("menu item %s", menu->items[j].name);
+                }
+            }
+        }
         break;
     default:
         return;

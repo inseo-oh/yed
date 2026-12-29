@@ -27,21 +27,21 @@
 //==============================================================================
 // Line management
 //==============================================================================
-void YED_EDITOR::line_insert(std::string const &initial_text, long at) {
+void yed::EDITOR::line_insert(std::string const &initial_text, long at) {
     LINE line;
     line.contents = initial_text;
     this->lines.insert(this->lines.begin() + at, line);
 }
-void YED_EDITOR::line_add(std::string const &initial_text) {
+void yed::EDITOR::line_add(std::string const &initial_text) {
     LINE line;
     line.contents = initial_text;
     this->lines.push_back(line);
 }
-void YED_EDITOR::line_clear() {
+void yed::EDITOR::line_clear() {
     this->lines.clear();
 }
-void YED_EDITOR::load_string(std::string const &str) {
-    YED_EDITOR loaded;
+void yed::EDITOR::load_string(std::string const &str) {
+    yed::EDITOR loaded;
     int line_start = 0;
     while (line_start < str.length()) {
         size_t line_end = str.find('\n', line_start);
@@ -64,9 +64,9 @@ void YED_EDITOR::load_string(std::string const &str) {
     }
     this->line_clear();
     this->lines = loaded.lines;
-    this->cursor = (YED_EDITOR_CURSOR){0, 0};
-    this->select_cursor_start = (YED_EDITOR_CURSOR){0, 0};
-    this->select_cursor_end = (YED_EDITOR_CURSOR){0, 0};
+    this->cursor = (yed::EDITOR_CURSOR){0, 0};
+    this->select_cursor_start = (yed::EDITOR_CURSOR){0, 0};
+    this->select_cursor_end = (yed::EDITOR_CURSOR){0, 0};
     this->mouse_button_down = false;
     this->is_selected = false;
 }
@@ -74,14 +74,14 @@ void YED_EDITOR::load_string(std::string const &str) {
 //==============================================================================
 // Cursor
 //==============================================================================
-void YED_EDITOR_CURSOR::move_column_to_valid_range(YED_EDITOR const &editor) {
+void yed::EDITOR_CURSOR::move_column_to_valid_range(yed::EDITOR const &editor) {
     long len = editor.lines[this->line].contents.length();
     if (this->column <= len) {
         return;
     }
     this->column = len;
 }
-bool YED_EDITOR_CURSOR::next_line(YED_EDITOR const &editor) {
+bool yed::EDITOR_CURSOR::next_line(yed::EDITOR const &editor) {
     this->line++;
     if (editor.lines.size() <= this->line) {
         this->line = editor.lines.size() - 1;
@@ -90,7 +90,7 @@ bool YED_EDITOR_CURSOR::next_line(YED_EDITOR const &editor) {
     this->move_column_to_valid_range(editor);
     return true;
 }
-bool YED_EDITOR_CURSOR::prev_line(YED_EDITOR const &editor) {
+bool yed::EDITOR_CURSOR::prev_line(yed::EDITOR const &editor) {
     this->line--;
     if (this->line < 0) {
         this->line++;
@@ -99,7 +99,7 @@ bool YED_EDITOR_CURSOR::prev_line(YED_EDITOR const &editor) {
     this->move_column_to_valid_range(editor);
     return true;
 }
-bool YED_EDITOR_CURSOR::forward(YED_EDITOR const &editor) {
+bool yed::EDITOR_CURSOR::forward(yed::EDITOR const &editor) {
     this->column++;
     if (0 < this->column && editor.lines[this->line].contents[this->column - 1] == 0) {
         if (!this->next_line(editor)) {
@@ -111,7 +111,7 @@ bool YED_EDITOR_CURSOR::forward(YED_EDITOR const &editor) {
     }
     return true;
 }
-bool YED_EDITOR_CURSOR::backward(YED_EDITOR const &editor) {
+bool yed::EDITOR_CURSOR::backward(yed::EDITOR const &editor) {
     this->column--;
     if (this->column < 0) {
         if (!this->prev_line(editor)) {
@@ -122,39 +122,39 @@ bool YED_EDITOR_CURSOR::backward(YED_EDITOR const &editor) {
     }
     return true;
 }
-bool YED_EDITOR_CURSOR::is_before(YED_EDITOR_CURSOR const &before) const {
+bool yed::EDITOR_CURSOR::is_before(yed::EDITOR_CURSOR const &before) const {
     if (this->line != before.line) {
         return this->line < before.line;
     }
     return this->column < before.column;
 }
-bool YED_EDITOR_CURSOR::is_after(YED_EDITOR_CURSOR const &after) const {
+bool yed::EDITOR_CURSOR::is_after(yed::EDITOR_CURSOR const &after) const {
     if (this->line != after.line) {
         return this->line > after.line;
     }
     return after.column < this->column;
 }
-YED_EDITOR_CURSOR const &YED_EDITOR_CURSOR::min(YED_EDITOR_CURSOR const &a, YED_EDITOR_CURSOR const &b) {
+yed::EDITOR_CURSOR const &yed::EDITOR_CURSOR::min(yed::EDITOR_CURSOR const &a, yed::EDITOR_CURSOR const &b) {
     if (a.is_before(b)) {
         return a;
     }
     return b;
 }
-YED_EDITOR_CURSOR const &YED_EDITOR_CURSOR::max(YED_EDITOR_CURSOR const &a, YED_EDITOR_CURSOR const &b) {
+yed::EDITOR_CURSOR const &yed::EDITOR_CURSOR::max(yed::EDITOR_CURSOR const &a, yed::EDITOR_CURSOR const &b) {
     if (a.is_after(b)) {
         return a;
     }
     return b;
 }
-bool YED_EDITOR_CURSOR::is_in_range(YED_EDITOR_CURSOR const &a, YED_EDITOR_CURSOR const &b) {
+bool yed::EDITOR_CURSOR::is_in_range(yed::EDITOR_CURSOR const &a, yed::EDITOR_CURSOR const &b) {
     if (this->column == a.column && this->line == a.line) {
         return true;
     }
     if (this->column == b.column && this->line == b.line) {
         return true;
     }
-    YED_EDITOR_CURSOR const &first = this->min(a, b);
-    YED_EDITOR_CURSOR const &last = this->max(a, b);
+    yed::EDITOR_CURSOR const &first = this->min(a, b);
+    yed::EDITOR_CURSOR const &last = this->max(a, b);
     return this->is_after(first) && this->is_before(last);
 }
 
@@ -162,15 +162,15 @@ bool YED_EDITOR_CURSOR::is_in_range(YED_EDITOR_CURSOR const &a, YED_EDITOR_CURSO
 // Selection
 //==============================================================================
 
-YED_EDITOR_CURSOR const &YED_EDITOR::select_cursor_first() const {
-    return YED_EDITOR_CURSOR::min(this->select_cursor_start, this->select_cursor_end);
+yed::EDITOR_CURSOR const &yed::EDITOR::select_cursor_first() const {
+    return yed::EDITOR_CURSOR::min(this->select_cursor_start, this->select_cursor_end);
 }
-YED_EDITOR_CURSOR const &YED_EDITOR::select_cursor_last() const {
-    return YED_EDITOR_CURSOR::max(this->select_cursor_start, this->select_cursor_end);
+yed::EDITOR_CURSOR const &yed::EDITOR::select_cursor_last() const {
+    return yed::EDITOR_CURSOR::max(this->select_cursor_start, this->select_cursor_end);
 }
-void YED_EDITOR::remove_selected_chars() {
-    YED_EDITOR_CURSOR const &first = this->select_cursor_first();
-    YED_EDITOR_CURSOR const &last = this->select_cursor_last();
+void yed::EDITOR::remove_selected_chars() {
+    yed::EDITOR_CURSOR const &first = this->select_cursor_first();
+    yed::EDITOR_CURSOR const &last = this->select_cursor_last();
     this->cursor = first;
     if (first.line == last.line) {
         this->lines[first.line].contents.erase(first.column, last.column - first.column + 1);
@@ -192,9 +192,9 @@ void YED_EDITOR::remove_selected_chars() {
         this->lines.erase(this->lines.begin() + first.line + 1);
     }
 }
-std::string YED_EDITOR::get_selected_chars() const {
-    YED_EDITOR_CURSOR const &first = this->select_cursor_first();
-    YED_EDITOR_CURSOR const &last = this->select_cursor_last();
+std::string yed::EDITOR::get_selected_chars() const {
+    yed::EDITOR_CURSOR const &first = this->select_cursor_first();
+    yed::EDITOR_CURSOR const &last = this->select_cursor_last();
     if (first.line == last.line) {
         return this->lines[first.line].contents.substr(first.column, last.column - first.column + 1);
     }
@@ -215,17 +215,17 @@ std::string YED_EDITOR::get_selected_chars() const {
 //==============================================================================
 // Rendering
 //==============================================================================
-long YED_EDITOR::compute_line_number_area_width() const {
+long yed::EDITOR::compute_line_number_area_width() const {
     char num_str[21];
     snprintf(num_str, sizeof(num_str), "%ld", (long)this->lines.size());
-    return yed_draw_measure_text_width(num_str) + (EDITOR_LINE_NUMBER_PADDING * 2);
+    return yed::draw_measure_text_width(num_str) + (EDITOR_LINE_NUMBER_PADDING * 2);
 }
-YED_EDITOR_CURSOR YED_EDITOR::mouse_pos_to_cursor(int mouse_x, int mouse_y) const {
+yed::EDITOR_CURSOR yed::EDITOR::mouse_pos_to_cursor(int mouse_x, int mouse_y) const {
     mouse_x -= this->compute_line_number_area_width();
     if (mouse_x < 0) {
         mouse_x = 0;
     }
-    long line_height = yed_draw_get_line_height();
+    long line_height = yed::draw_get_line_height();
     long cursor_line = mouse_y / line_height;
     if (this->lines.size() <= cursor_line) {
         cursor_line = this->lines.size() - 1;
@@ -238,22 +238,22 @@ YED_EDITOR_CURSOR YED_EDITOR::mouse_pos_to_cursor(int mouse_x, int mouse_y) cons
         if (tmp_str[0] == 0) {
             break;
         }
-        long width = yed_draw_measure_text_width(tmp_str);
+        long width = yed::draw_measure_text_width(tmp_str);
         pos += width;
     }
-    YED_EDITOR_CURSOR cursor;
+    yed::EDITOR_CURSOR cursor;
     cursor.column = cursor_column;
     cursor.line = cursor_line;
     return cursor;
 }
-long YED_EDITOR::cursor_pos_to_pixel_left(YED_EDITOR_CURSOR const &cursor) const {
+long yed::EDITOR::cursor_pos_to_pixel_left(yed::EDITOR_CURSOR const &cursor) const {
     std::string substr = this->lines[cursor.line].contents.substr(0, cursor.column);
     long line_number_area_width = this->compute_line_number_area_width();
-    long pixel_left = line_number_area_width + yed_draw_measure_text_width(substr);
+    long pixel_left = line_number_area_width + yed::draw_measure_text_width(substr);
     return pixel_left;
 }
-void YED_EDITOR::render(SDL_Renderer *renderer) {
-    long line_height = yed_draw_get_line_height();
+void yed::EDITOR::render(SDL_Renderer *renderer) {
+    long line_height = yed::draw_get_line_height();
 
     int cursor_line = this->cursor.line;
 
@@ -262,10 +262,10 @@ void YED_EDITOR::render(SDL_Renderer *renderer) {
     long line_number_area_width = this->compute_line_number_area_width();
     for (long i = 0; i < this->lines.size(); i++) {
         snprintf(num_str, sizeof(num_str), "%ld", i + 1);
-        long num_width = yed_draw_measure_text_width(num_str);
+        long num_width = yed::draw_measure_text_width(num_str);
         SDL_FRect box_rect = {0, i * line_height, line_number_area_width, line_height};
-        yed_draw_filled_rect(renderer, &box_rect, &EDITOR_BG_COLOR);
-        yed_draw_text(renderer, num_str, line_number_area_width - EDITOR_LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? EDITOR_LINE_NUM_COLOR : EDITOR_CURRENT_LINE_NUM_COLOR);
+        yed::draw_filled_rect(renderer, &box_rect, &EDITOR_BG_COLOR);
+        yed::draw_text(renderer, num_str, line_number_area_width - EDITOR_LINE_NUMBER_PADDING - num_width, i * line_height, (i == cursor_line) ? EDITOR_LINE_NUM_COLOR : EDITOR_CURRENT_LINE_NUM_COLOR);
     }
 
     SDL_Rect viewport;
@@ -278,14 +278,14 @@ void YED_EDITOR::render(SDL_Renderer *renderer) {
         if (i == cursor_line) {
             // Draw line background ============================================
             SDL_FRect box_rect = {line_number_area_width, i * line_height, viewport.w - line_number_area_width, line_height};
-            yed_draw_filled_rect(renderer, &box_rect, &EDITOR_CURRENT_LINE_BG_COLOR);
+            yed::draw_filled_rect(renderer, &box_rect, &EDITOR_CURRENT_LINE_BG_COLOR);
         }
 
         if (this->is_selected) {
             // Draw selection background =======================================
-            YED_EDITOR_CURSOR const &first = this->select_cursor_first();
-            YED_EDITOR_CURSOR const &last = this->select_cursor_last();
-            YED_EDITOR_CURSOR after_last = last;
+            yed::EDITOR_CURSOR const &first = this->select_cursor_first();
+            yed::EDITOR_CURSOR const &last = this->select_cursor_last();
+            yed::EDITOR_CURSOR after_last = last;
             after_last.column++;
             if (first.line <= i && i <= last.line) {
                 SDL_FRect sel_rect;
@@ -302,7 +302,7 @@ void YED_EDITOR::render(SDL_Renderer *renderer) {
                     if (cursor_left < 0) {
                         break;
                     }
-                    YED_EDITOR_CURSOR cursor_end = {first.line, this->lines[i].contents.length()};
+                    yed::EDITOR_CURSOR cursor_end = {first.line, this->lines[i].contents.length()};
                     long cursor_right = this->cursor_pos_to_pixel_left(cursor_end);
                     if (cursor_right < 0) {
                         break;
@@ -317,17 +317,17 @@ void YED_EDITOR::render(SDL_Renderer *renderer) {
                     SDL_FRect r = {line_number_area_width, i * line_height, cursor_right - line_number_area_width, line_height};
                     sel_rect = r;
                 } else {
-                    SDL_FRect r = {line_number_area_width, i * line_height, yed_draw_measure_text_width(this->lines[i].contents), line_height};
+                    SDL_FRect r = {line_number_area_width, i * line_height, yed::draw_measure_text_width(this->lines[i].contents), line_height};
                     sel_rect = r;
                 }
                 if (sel_rect.w == 0) {
-                    sel_rect.w = yed_draw_measure_text_width(" ") / 2;
+                    sel_rect.w = yed::draw_measure_text_width(" ") / 2;
                 }
-                yed_draw_filled_rect(renderer, &sel_rect, &EDITOR_SELECTED_BG_COLOR);
+                yed::draw_filled_rect(renderer, &sel_rect, &EDITOR_SELECTED_BG_COLOR);
             }
         }
 
-        yed_draw_text(renderer, this->lines[i].contents, line_number_area_width, i * line_height, EDITOR_TEXT_COLOR);
+        yed::draw_text(renderer, this->lines[i].contents, line_number_area_width, i * line_height, EDITOR_TEXT_COLOR);
         if (i == cursor_line && time(NULL) % 2 == 0) {
             // Draw cursor =====================================================
             long cursor_left = this->cursor_pos_to_pixel_left(this->cursor);
@@ -335,7 +335,7 @@ void YED_EDITOR::render(SDL_Renderer *renderer) {
                 break;
             }
             SDL_FRect cursor_rect = {cursor_left, i * line_height, EDITOR_CURSOR_WIDTH, line_height};
-            yed_draw_filled_rect(renderer, &cursor_rect, &EDITOR_TEXT_COLOR);
+            yed::draw_filled_rect(renderer, &cursor_rect, &EDITOR_TEXT_COLOR);
         }
     }
 }
@@ -344,7 +344,7 @@ void YED_EDITOR::render(SDL_Renderer *renderer) {
 // Event handling
 //==============================================================================
 
-static YED_EDITOR *s_active_editor;
+static yed::EDITOR *s_active_editor;
 static void copy_action(void) {
     if (!s_active_editor->is_selected) {
         return;
@@ -373,7 +373,7 @@ static void paste_action(void) {
     std::string text;
     std::string first_line_suffix;
     long line_index, column;
-    YED_EDITOR *editor = s_active_editor;
+    yed::EDITOR *editor = s_active_editor;
     std::string first_line_text;
     int line_start;
 
@@ -436,18 +436,18 @@ fail:
     SDL_free(text_raw);
 }
 
-const YED_MENU_ITEM YED_MENU_ITEM_COPY = {"Copy", YED_MENU_ACTION_EXECUTE, copy_action, SDLK_C, SDL_KMOD_CTRL};
-const YED_MENU_ITEM YED_MENU_ITEM_CUT = {"Cut", YED_MENU_ACTION_EXECUTE, cut_action, SDLK_X, SDL_KMOD_CTRL};
-const YED_MENU_ITEM YED_MENU_ITEM_PASTE = {"Paste", YED_MENU_ACTION_EXECUTE, paste_action, SDLK_V, SDL_KMOD_CTRL};
+const yed::MENU_ITEM yed::MENU_ITEM_COPY = {"Copy", yed::MENU_ACTION_EXECUTE, copy_action, SDLK_C, SDL_KMOD_CTRL};
+const yed::MENU_ITEM yed::MENU_ITEM_CUT = {"Cut", yed::MENU_ACTION_EXECUTE, cut_action, SDLK_X, SDL_KMOD_CTRL};
+const yed::MENU_ITEM yed::MENU_ITEM_PASTE = {"Paste", yed::MENU_ACTION_EXECUTE, paste_action, SDLK_V, SDL_KMOD_CTRL};
 
-static YED_MENU_ITEM const RMB_MENU_ITEMS[] = {
-    {"Copy", YED_MENU_ACTION_EXECUTE, copy_action, SDLK_C, SDL_KMOD_CTRL},
-    {"Cut", YED_MENU_ACTION_EXECUTE, cut_action, SDLK_X, SDL_KMOD_CTRL},
-    {"Paste", YED_MENU_ACTION_EXECUTE, paste_action, SDLK_V, SDL_KMOD_CTRL},
+static yed::MENU_ITEM const RMB_MENU_ITEMS[] = {
+    {"Copy", yed::MENU_ACTION_EXECUTE, copy_action, SDLK_C, SDL_KMOD_CTRL},
+    {"Cut", yed::MENU_ACTION_EXECUTE, cut_action, SDLK_X, SDL_KMOD_CTRL},
+    {"Paste", yed::MENU_ACTION_EXECUTE, paste_action, SDLK_V, SDL_KMOD_CTRL},
 };
-static YED_MENU const RMB_MENU = {RMB_MENU_ITEMS, sizeof(RMB_MENU_ITEMS) / sizeof(*RMB_MENU_ITEMS)};
+static yed::MENU const RMB_MENU = {RMB_MENU_ITEMS, sizeof(RMB_MENU_ITEMS) / sizeof(*RMB_MENU_ITEMS)};
 
-void YED_EDITOR::handle_event(SDL_Event const *event, SDL_Point viewport_origin) {
+void yed::EDITOR::handle_event(SDL_Event const *event, SDL_Point viewport_origin) {
     s_active_editor = this;
     switch (event->type) {
     case SDL_EVENT_KEY_DOWN:
@@ -506,7 +506,7 @@ void YED_EDITOR::handle_event(SDL_Event const *event, SDL_Point viewport_origin)
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         this->cursor = this->mouse_pos_to_cursor(event->button.x, event->button.y);
         if (event->button.button == SDL_BUTTON_RIGHT) {
-            yed_menu_open(&RMB_MENU, event->button.x + viewport_origin.x, event->button.y + viewport_origin.y);
+            menu_open(&RMB_MENU, event->button.x + viewport_origin.x, event->button.y + viewport_origin.y);
         } else if (event->button.clicks == 1) {
             this->select_cursor_start = this->cursor;
             this->select_cursor_end = this->cursor;

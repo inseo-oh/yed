@@ -11,25 +11,27 @@
 #include <string>
 #include <vector>
 
-struct YED_EDITOR;
-struct YED_EDITOR_CURSOR {
+namespace yed {
+
+struct EDITOR;
+struct EDITOR_CURSOR {
     long line, column;
 
-    bool next_line(YED_EDITOR const &editor);
-    bool prev_line(YED_EDITOR const &editor);
-    bool forward(YED_EDITOR const &editor);
-    bool backward(YED_EDITOR const &editor);
-    bool is_before(YED_EDITOR_CURSOR const &before) const;
-    bool is_after(YED_EDITOR_CURSOR const &after) const;
-    static YED_EDITOR_CURSOR const &min(YED_EDITOR_CURSOR const &a, YED_EDITOR_CURSOR const &b);
-    static YED_EDITOR_CURSOR const &max(YED_EDITOR_CURSOR const &a, YED_EDITOR_CURSOR const &b);
-    bool is_in_range(YED_EDITOR_CURSOR const &a, YED_EDITOR_CURSOR const &b);
+    bool next_line(EDITOR const &editor);
+    bool prev_line(EDITOR const &editor);
+    bool forward(EDITOR const &editor);
+    bool backward(EDITOR const &editor);
+    bool is_before(EDITOR_CURSOR const &before) const;
+    bool is_after(EDITOR_CURSOR const &after) const;
+    static EDITOR_CURSOR const &min(EDITOR_CURSOR const &a, EDITOR_CURSOR const &b);
+    static EDITOR_CURSOR const &max(EDITOR_CURSOR const &a, EDITOR_CURSOR const &b);
+    bool is_in_range(EDITOR_CURSOR const &a, EDITOR_CURSOR const &b);
 
 private:
-    void move_column_to_valid_range(YED_EDITOR const &editor);
+    void move_column_to_valid_range(EDITOR const &editor);
 };
 
-struct YED_EDITOR {
+struct EDITOR {
 private:
     struct LINE {
         std::string contents;
@@ -37,7 +39,7 @@ private:
 
 public:
     std::vector<LINE> lines;
-    YED_EDITOR_CURSOR cursor;
+    EDITOR_CURSOR cursor;
     bool is_selected : 1;
     bool mouse_button_down : 1;
 
@@ -51,16 +53,18 @@ public:
     void remove_selected_chars();
 
 private:
-    YED_EDITOR_CURSOR select_cursor_start;
-    YED_EDITOR_CURSOR select_cursor_end;
+    EDITOR_CURSOR select_cursor_start;
+    EDITOR_CURSOR select_cursor_end;
 
-    YED_EDITOR_CURSOR const &select_cursor_first() const;
-    YED_EDITOR_CURSOR const &select_cursor_last() const;
+    EDITOR_CURSOR const &select_cursor_first() const;
+    EDITOR_CURSOR const &select_cursor_last() const;
     long compute_line_number_area_width() const;
-    YED_EDITOR_CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) const;
-    long cursor_pos_to_pixel_left(YED_EDITOR_CURSOR const &cursor) const;
+    EDITOR_CURSOR mouse_pos_to_cursor(int mouse_x, int mouse_y) const;
+    long cursor_pos_to_pixel_left(EDITOR_CURSOR const &cursor) const;
 };
 
-extern const YED_MENU_ITEM YED_MENU_ITEM_COPY;
-extern const YED_MENU_ITEM YED_MENU_ITEM_CUT;
-extern const YED_MENU_ITEM YED_MENU_ITEM_PASTE;
+extern const MENU_ITEM MENU_ITEM_COPY;
+extern const MENU_ITEM MENU_ITEM_CUT;
+extern const MENU_ITEM MENU_ITEM_PASTE;
+
+} // namespace yed

@@ -12,22 +12,26 @@
 #include <stddef.h>
 #include <string>
 
-enum YED_MENU_ACTION_TYPE {
-    YED_MENU_ACTION_EXECUTE,
+namespace yed {
+
+enum MENU_ACTION_TYPE {
+    MENU_ACTION_EXECUTE,
 };
-struct YED_MENU_ITEM {
+struct MENU_ITEM {
     std::string name;
-    YED_MENU_ACTION_TYPE action_type;
+    MENU_ACTION_TYPE action_type;
     void (*action_value)(void);
     SDL_Keycode shortcut_key;
     SDL_Keymod shortcut_key_mod;
     void perform_action() const;
 };
-struct YED_MENU {
-    YED_MENU_ITEM const *items;
+struct MENU {
+    MENU_ITEM const *items;
     size_t len;
 };
 
-void yed_menu_open(YED_MENU const *menu, long left, long top);
-void yed_menu_render(SDL_Renderer *renderer);
-bool yed_menu_handle_event(SDL_Event const *event); // Returns whether further event handling should be stopped.
+void menu_open(MENU const *menu, long left, long top);
+void menu_render(SDL_Renderer *renderer);
+bool menu_handle_event(SDL_Event const *event); // Returns whether further event handling should be stopped.
+
+} // namespace yed

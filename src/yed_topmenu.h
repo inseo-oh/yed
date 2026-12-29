@@ -9,17 +9,21 @@
 #include <string.h>
 #include <string>
 
-#define YED_TOPMENU_ITEM_PADDING 5
+namespace yed {
 
-struct YED_TOPMENU_ITEM {
+static const int TOPMENU_ITEM_PADDING = 5;
+
+struct TOPMENU_ITEM {
     std::string name;
-    YED_MENU const *menu;
+    MENU const *menu;
 };
 
-struct YED_TOPMENU {
-    YED_TOPMENU_ITEM const *items;
+struct TOPMENU {
+    TOPMENU_ITEM const *items;
     size_t len;
 
     void render(SDL_Renderer *renderer) const;
     void handle_event(SDL_Rect const *viewport, SDL_Event const *event) const;
 };
+
+} // namespace yed

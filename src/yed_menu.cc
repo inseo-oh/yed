@@ -16,16 +16,16 @@
 #include <stdlib.h>
 #include <string>
 
-void YED_MENU_ITEM::perform_action() const {
+void yed::MENU_ITEM::perform_action() const {
     yed_msg("Perform action for menu item: %s", this->name.c_str());
     switch (this->action_type) {
-    case YED_MENU_ACTION_EXECUTE:
+    case yed::MENU_ACTION_EXECUTE:
         this->action_value();
         break;
     }
 }
 
-static std::string shortcut_key_to_string(YED_MENU_ITEM const *item) {
+static std::string shortcut_key_to_string(yed::MENU_ITEM const *item) {
     std::stringstream ss;
     if (item->shortcut_key_mod & SDL_KMOD_CTRL) {
         ss << "Ctrl+";
@@ -45,15 +45,15 @@ static std::string shortcut_key_to_string(YED_MENU_ITEM const *item) {
     }
     return ss.str();
 }
-static long get_menu_width(YED_MENU const *menu) {
+static long get_menu_width(yed::MENU const *menu) {
     long name_max_width = 0;
     long shortcut_max_width = 0;
     for (size_t i = 0; i < menu->len; i++) {
-        YED_MENU_ITEM const *menu_item = &menu->items[i];
-        long w = yed_draw_measure_text_width(menu_item->name);
+        yed::MENU_ITEM const *menu_item = &menu->items[i];
+        long w = yed::draw_measure_text_width(menu_item->name);
         std::string shortcut_key = shortcut_key_to_string(menu_item);
         if (menu_item->shortcut_key) {
-            long w = yed_draw_measure_text_width(shortcut_key);
+            long w = yed::draw_measure_text_width(shortcut_key);
             if (shortcut_max_width < w) {
                 shortcut_max_width = w;
             }
@@ -62,20 +62,20 @@ static long get_menu_width(YED_MENU const *menu) {
             name_max_width = w;
         }
     }
-    long menu_width = (name_max_width + shortcut_max_width) + (MENU_PADDING * 2);
+    long menu_width = (name_max_width + shortcut_max_width) + (yed::MENU_PADDING * 2);
     if (shortcut_max_width != 0) {
-        menu_width += MENU_SPACE_BETWEEN_NAME_AND_SHORTCUT;
+        menu_width += yed::MENU_SPACE_BETWEEN_NAME_AND_SHORTCUT;
     }
     return menu_width;
 }
-static long get_menu_height(YED_MENU const *menu) {
-    return menu->len * yed_draw_get_line_height();
+static long get_menu_height(yed::MENU const *menu) {
+    return menu->len * yed::draw_get_line_height();
 }
 
 static long s_menu_left = 10;
 static long s_menu_top = 10;
 static long s_selected_menu_idx = -1;
-static YED_MENU const *s_active_menu = NULL;
+static yed::MENU const *s_active_menu = NULL;
 
 static SDL_FRect get_menu_rect() {
     long menu_width = get_menu_width(s_active_menu);
@@ -93,7 +93,7 @@ static long mouse_pos_to_menu_idx(long mouse_x, long mouse_y) {
         return -1;
     }
     for (size_t i = 0; i < s_active_menu->len; i++) {
-        SDL_FRect rect = {s_menu_left, s_menu_top + (i * yed_draw_get_line_height()), menu_rect.w, yed_draw_get_line_height()};
+        SDL_FRect rect = {s_menu_left, s_menu_top + (i * yed::draw_get_line_height()), menu_rect.w, yed::draw_get_line_height()};
         if (SDL_PointInRectFloat(&mouse_point, &rect)) {
             return i;
         }
@@ -101,33 +101,33 @@ static long mouse_pos_to_menu_idx(long mouse_x, long mouse_y) {
     return -1;
 }
 
-void yed_menu_open(YED_MENU const *menu, long left, long top) {
+void yed::menu_open(yed::MENU const *menu, long left, long top) {
     s_active_menu = menu;
     s_menu_left = left;
     s_menu_top = top;
     s_selected_menu_idx = -1;
 }
-void yed_menu_render(SDL_Renderer *renderer) {
+void yed::menu_render(SDL_Renderer *renderer) {
     if (s_active_menu == NULL) {
         return;
     }
     SDL_FRect menu_rect = get_menu_rect();
-    yed_draw_filled_rect(renderer, &menu_rect, &MENU_BG_COLOR);
+    yed::draw_filled_rect(renderer, &menu_rect, &yed::MENU_BG_COLOR);
     for (size_t i = 0; i < s_active_menu->len; i++) {
-        YED_MENU_ITEM const *menu_item = &s_active_menu->items[i];
+        yed::MENU_ITEM const *menu_item = &s_active_menu->items[i];
         if (s_selected_menu_idx == i) {
-            SDL_FRect rect = {s_menu_left, s_menu_top + (i * yed_draw_get_line_height()), menu_rect.w, yed_draw_get_line_height()};
-            yed_draw_filled_rect(renderer, &rect, &MENU_SELECTED_BG_COLOR);
+            SDL_FRect rect = {s_menu_left, s_menu_top + (i * yed::draw_get_line_height()), menu_rect.w, yed::draw_get_line_height()};
+            yed::draw_filled_rect(renderer, &rect, &yed::MENU_SELECTED_BG_COLOR);
         }
-        yed_draw_text(renderer, menu_item->name, s_menu_left + MENU_PADDING, s_menu_top + (i * yed_draw_get_line_height()), MENU_TEXT_COLOR);
+        yed::draw_text(renderer, menu_item->name, s_menu_left + yed::MENU_PADDING, s_menu_top + (i * yed::draw_get_line_height()), yed::MENU_TEXT_COLOR);
         std::string shortcut_key = shortcut_key_to_string(menu_item);
         if (menu_item->shortcut_key) {
-            long w = yed_draw_measure_text_width(shortcut_key);
-            yed_draw_text(renderer, shortcut_key, s_menu_left + menu_rect.w - MENU_PADDING - w, s_menu_top + (i * yed_draw_get_line_height()), MENU_SHORTCUT_COLOR);
+            long w = yed::draw_measure_text_width(shortcut_key);
+            yed::draw_text(renderer, shortcut_key, s_menu_left + menu_rect.w - yed::MENU_PADDING - w, s_menu_top + (i * yed::draw_get_line_height()), yed::MENU_SHORTCUT_COLOR);
         }
     }
 }
-bool yed_menu_handle_event(SDL_Event const *event) {
+bool yed::menu_handle_event(SDL_Event const *event) {
     switch (event->type) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         long menu_idx = mouse_pos_to_menu_idx(event->button.x, event->button.y);

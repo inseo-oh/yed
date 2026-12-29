@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 
-void yed_msg_impl(char const *func, char const *file, int line, char const *fmt, ...) {
+void yed::msg_impl(char const *func, char const *file, int line, char const *fmt, ...) {
     fprintf(stdout, "%s(%s:%d): ", func, file, line);
 
     va_list ap;

@@ -27,7 +27,7 @@
 #endif
 
 static SDL_Window *s_window = NULL;
-static YED_EDITOR s_editor;
+static yed::EDITOR s_editor;
 #ifndef __EMSCRIPTEN__
 static Uint32 s_file_loaded_event;
 #endif
@@ -73,22 +73,22 @@ static void open_dialog_callback(void *userdata, const char *const *filelist, in
 static void action_open() {
     SDL_ShowOpenFileDialog(open_dialog_callback, NULL, s_window, NULL, 0, NULL, false);
 }
-static YED_MENU_ITEM FILE_MENU_ITEMS[] = {
-    {"Open file...", YED_MENU_ACTION_EXECUTE, action_open, SDLK_O, SDL_KMOD_CTRL},
+static yed::MENU_ITEM FILE_MENU_ITEMS[] = {
+    {"Open file...", yed::MENU_ACTION_EXECUTE, action_open, SDLK_O, SDL_KMOD_CTRL},
 };
-static YED_MENU const FILE_MENU = {FILE_MENU_ITEMS, sizeof(FILE_MENU_ITEMS) / sizeof(*FILE_MENU_ITEMS)};
+static yed::MENU const FILE_MENU = {FILE_MENU_ITEMS, sizeof(FILE_MENU_ITEMS) / sizeof(*FILE_MENU_ITEMS)};
 #endif
 
-static YED_MENU_ITEM EDIT_MENU_ITEMS[3];
-static YED_MENU const EDIT_MENU = {EDIT_MENU_ITEMS, sizeof(EDIT_MENU_ITEMS) / sizeof(*EDIT_MENU_ITEMS)};
+static yed::MENU_ITEM EDIT_MENU_ITEMS[3];
+static yed::MENU const EDIT_MENU = {EDIT_MENU_ITEMS, sizeof(EDIT_MENU_ITEMS) / sizeof(*EDIT_MENU_ITEMS)};
 
-static YED_TOPMENU_ITEM const TOPMENU_ITEMS[] = {
+static yed::TOPMENU_ITEM const TOPMENU_ITEMS[] = {
 #ifndef __EMSCRIPTEN__
     {"File", &FILE_MENU},
 #endif
     {"Edit", &EDIT_MENU},
 };
-static YED_TOPMENU const TOPMENU = {TOPMENU_ITEMS, sizeof(TOPMENU_ITEMS) / sizeof(*TOPMENU_ITEMS)};
+static yed::TOPMENU const TOPMENU = {TOPMENU_ITEMS, sizeof(TOPMENU_ITEMS) / sizeof(*TOPMENU_ITEMS)};
 
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
@@ -104,7 +104,7 @@ static SDL_Rect compute_topmenu_viewport(SDL_Renderer *renderer) {
     if (!SDL_GetCurrentRenderOutputSize(renderer, &render_width, &render_height)) {
         yed_msg("SDL_GetRendererOutputSize() failed: %s", SDL_GetError());
     }
-    SDL_Rect v = {0, 0, render_width, yed_draw_get_line_height()};
+    SDL_Rect v = {0, 0, render_width, yed::draw_get_line_height()};
     return v;
 }
 static SDL_Rect compute_editor_viewport(SDL_Renderer *renderer) {
@@ -138,7 +138,7 @@ static void render_frame(SDL_Renderer *renderer) {
     s_editor.render(renderer);
     // Menu ====================================================================
     SDL_SetRenderViewport(renderer, NULL);
-    yed_menu_render(renderer);
+    yed::menu_render(renderer);
 }
 
 static void main_loop(void) {
@@ -162,7 +162,7 @@ static void main_loop(void) {
             return;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
-            if (!yed_menu_handle_event(&event)) {
+            if (!yed::menu_handle_event(&event)) {
                 SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
                 SDL_Rect editor_viewport = compute_editor_viewport(s_renderer);
                 SDL_Point point = {event.button.x, event.button.y};
@@ -177,7 +177,7 @@ static void main_loop(void) {
             }
             break;
         case SDL_EVENT_MOUSE_MOTION:
-            if (!yed_menu_handle_event(&event)) {
+            if (!yed::menu_handle_event(&event)) {
                 SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
                 SDL_Rect editor_viewport = compute_editor_viewport(s_renderer);
                 SDL_Point point = {event.motion.x, event.motion.y};
@@ -205,7 +205,7 @@ static void main_loop(void) {
                 SDL_free(contents);
             } else
 #endif
-                if (!yed_menu_handle_event(&event)) {
+                if (!yed::menu_handle_event(&event)) {
                 SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
                 TOPMENU.handle_event(&topmenu_viewport, &event);
                 s_editor.handle_event(&event, (SDL_Point){0, 0});
@@ -351,9 +351,9 @@ static void show_renderer_info(SDL_Renderer *renderer) {
 
 int main(int argc, char **argv) {
     int res = 1;
-    EDIT_MENU_ITEMS[0] = YED_MENU_ITEM_COPY;
-    EDIT_MENU_ITEMS[1] = YED_MENU_ITEM_CUT;
-    EDIT_MENU_ITEMS[2] = YED_MENU_ITEM_PASTE;
+    EDIT_MENU_ITEMS[0] = yed::MENU_ITEM_COPY;
+    EDIT_MENU_ITEMS[1] = yed::MENU_ITEM_CUT;
+    EDIT_MENU_ITEMS[2] = yed::MENU_ITEM_PASTE;
     yed_msg("Welcome to YED");
 
     int ver_info = SDL_GetVersion();
@@ -396,7 +396,7 @@ int main(int argc, char **argv) {
         "window.onload = () => {\n"
         "    console.log(\"hello, world!\");\n"
         "}\n");
-    if (!yed_draw_init()) {
+    if (!yed::draw_init()) {
         goto out;
     }
     yed_msg("System is ready for use");
@@ -410,7 +410,7 @@ int main(int argc, char **argv) {
     res = 0;
 out:
     yed_msg("Shutting down editor system");
-    yed_draw_deinit();
+    yed::draw_deinit();
     if (s_window != NULL) {
         SDL_StopTextInput(s_window);
     }

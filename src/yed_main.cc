@@ -333,13 +333,6 @@ static void show_window_info(SDL_Window *window) {
         yed_msg(":: Associated display");
         SHOW_DISPLAY(" > ", dsp);
     }
-
-    SDL_DisplayMode const *mode = SDL_GetWindowFullscreenMode(window);
-    if (mode == NULL) {
-        yed_msg("SDL_GetWindowFullscreenMode() failed: %s", SDL_GetError());
-    } else {
-        SHOW_DISPLAY_MODE(":: Current window display mode: ", mode);
-    }
 }
 static void show_renderer_info(SDL_Renderer *renderer) {
     yed_msg("================================================================");

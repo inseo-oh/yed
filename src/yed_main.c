@@ -7,10 +7,14 @@
 #include "yed_menu.h"
 #include "yed_topmenu.h"
 #include "yed_util.h"
+#include <SDL3/SDL_dialog.h>
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
@@ -18,15 +22,72 @@
 #include <SDL3/SDL_version.h>
 #include <SDL3/SDL_video.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <time.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
+
+static SDL_Window *s_window = NULL;
+static YED_EDITOR s_editor;
+#ifndef __EMSCRIPTEN__
+static Uint32 s_file_loaded_event;
+#endif
+
+#ifndef __EMSCRIPTEN__
+static void queue_file_load_result(char *contents) {
+    SDL_Event event = {0};
+    event.type = s_file_loaded_event;
+    event.user.data1 = contents;
+    if (!SDL_PushEvent(&event)) {
+        SDL_free(contents);
+        yed_msg("SDL_PushEvent() failed while loading file: %s", SDL_GetError());
+    }
+}
+
+static void open_dialog_callback(void *userdata, const char *const *filelist, int filter) {
+    if (filelist == NULL) {
+        queue_file_load_result(NULL);
+        return;
+    }
+    if (filelist[0] == NULL) {
+        yed_msg("SDL_ShowOpenFileDialog() canceled by user");
+        return;
+    }
+    yed_msg("Selected file: %s", filelist[0]);
+    size_t buf_len;
+    char *buf = SDL_LoadFile(filelist[0], &buf_len);
+    if (buf == NULL) {
+        queue_file_load_result(NULL);
+        return;
+    }
+    size_t str_len = 0;
+    for (size_t i = 0; i < buf_len; i++) {
+        if (buf[i] == '\r' && i + 1 < buf_len && buf[i + 1] == '\n') {
+            i++;
+        }
+        buf[str_len++] = buf[i];
+    }
+    buf[str_len] = '\0';
+    queue_file_load_result(buf);
+}
+
+static void action_open() {
+    SDL_ShowOpenFileDialog(open_dialog_callback, NULL, s_window, NULL, 0, NULL, false);
+}
+static YED_MENU_ITEM FILE_MENU_ITEMS[] = {
+    {"Open file...", YED_MENU_ACTION_EXECUTE, action_open, SDLK_O, SDL_KMOD_CTRL},
+};
+static YED_MENU const FILE_MENU = {FILE_MENU_ITEMS, sizeof(FILE_MENU_ITEMS) / sizeof(*FILE_MENU_ITEMS)};
 #endif
 
 static YED_MENU_ITEM EDIT_MENU_ITEMS[3];
 static YED_MENU const EDIT_MENU = {EDIT_MENU_ITEMS, sizeof(EDIT_MENU_ITEMS) / sizeof(*EDIT_MENU_ITEMS)};
 
 static YED_TOPMENU_ITEM const TOPMENU_ITEMS[] = {
+#ifndef __EMSCRIPTEN__
+    {"File", &FILE_MENU},
+#endif
     {"Edit", &EDIT_MENU},
 };
 static YED_TOPMENU const TOPMENU = {TOPMENU_ITEMS, sizeof(TOPMENU_ITEMS) / sizeof(*TOPMENU_ITEMS)};
@@ -34,8 +95,6 @@ static YED_TOPMENU const TOPMENU = {TOPMENU_ITEMS, sizeof(TOPMENU_ITEMS) / sizeo
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
 
-static YED_EDITOR s_editor;
-static SDL_Window *s_window = NULL;
 static SDL_Renderer *s_renderer = NULL;
 #ifndef __EMSCRIPTEN__
 static bool s_run = true;
@@ -137,7 +196,18 @@ static void main_loop(void) {
             }
             break;
         default:
-            if (!yed_menu_handle_event(&event)) {
+#ifndef __EMSCRIPTEN__
+            if (event.type == s_file_loaded_event) {
+                char *contents = event.user.data1;
+                if (contents == NULL) {
+                    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Could not open file", "Could not read the selected file", s_window);
+                } else if (!yed_editor_load_string(&s_editor, contents)) {
+                    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Could not load file contents", "Not enough memory", s_window);
+                }
+                SDL_free(contents);
+            } else
+#endif
+                if (!yed_menu_handle_event(&event)) {
                 SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
                 yed_topmenu_handle_event(&TOPMENU, &topmenu_viewport, &event);
                 yed_editor_handle_event(&s_editor, &event, (SDL_Point){0, 0});
@@ -296,6 +366,13 @@ int main(int argc, char **argv) {
         goto out;
     }
     yed_msg("SDL_Init() OK");
+#ifndef __EMSCRIPTEN__
+    s_file_loaded_event = SDL_RegisterEvents(1);
+    if (s_file_loaded_event == 0) {
+        yed_msg("SDL_RegisterEvents() failed: %s", SDL_GetError());
+        goto out;
+    }
+#endif
     show_system_info();
 
     s_window = SDL_CreateWindow("YED", WINDOW_WIDTH, WINDOW_HEIGHT, 0);

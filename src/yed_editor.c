@@ -47,10 +47,10 @@ static void line_clear(YED_EDITOR *self) {
     for (long i = 0; i < arrlen(self->lines); i++) {
         free(self->lines[i].contents);
     }
-    arrclear(self->lines);
+    arrfree(self->lines);
 }
 bool yed_editor_load_string(YED_EDITOR *self, char const *str) {
-    line_clear(self);
+    YED_EDITOR loaded = {0};
     char const *line_start = str;
     while (*line_start != 0) {
         char const *line_end = strchr(line_start, '\n');
@@ -63,7 +63,7 @@ bool yed_editor_load_string(YED_EDITOR *self, char const *str) {
             goto fail;
         }
         memcpy(temp, line_start, len);
-        if (!line_add(self, temp)) {
+        if (!line_add(&loaded, temp)) {
             free(temp);
             goto fail;
         }
@@ -73,9 +73,22 @@ bool yed_editor_load_string(YED_EDITOR *self, char const *str) {
             line_start++;
         }
     }
+    if (line_start > str && line_start[-1] == '\n' && !line_add(&loaded, "")) {
+        goto fail;
+    }
+    if (arrlen(loaded.lines) == 0 && !line_add(&loaded, "")) {
+        goto fail;
+    }
+    line_clear(self);
+    self->lines = loaded.lines;
+    self->cursor = (YED_EDITOR_CURSOR){0, 0};
+    self->select_cursor_start = (YED_EDITOR_CURSOR){0, 0};
+    self->select_cursor_end = (YED_EDITOR_CURSOR){0, 0};
+    self->mouse_button_down = false;
+    self->is_selected = false;
     return true;
 fail:
-    line_clear(self);
+    line_clear(&loaded);
     return false;
 }
 

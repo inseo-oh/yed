@@ -53,7 +53,7 @@ void yed_topmenu_handle_event(YED_TOPMENU const *self, SDL_Rect const *viewport,
             YED_MENU const *menu = self->items[i].menu;
             for (long j = 0; j < menu->len; j++) {
                 if (menu->items[j].shortcut_key == event->key.key && (menu->items[j].shortcut_key_mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT)) & event->key.mod) {
-                    yed_msg("menu item %s", menu->items[j].name);
+                    yed_menu_perform_action(&menu->items[j]);
                 }
             }
         }

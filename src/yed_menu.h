@@ -28,4 +28,5 @@ typedef struct {
 
 void yed_menu_open(YED_MENU const *menu, long left, long top);
 void yed_menu_render(SDL_Renderer *renderer);
+void yed_menu_perform_action(YED_MENU_ITEM const *item);
 bool yed_menu_handle_event(SDL_Event const *event); // Returns whether further event handling should be stopped.

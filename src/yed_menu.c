@@ -135,17 +135,21 @@ void yed_menu_render(SDL_Renderer *renderer) {
         }
     }
 }
+void yed_menu_perform_action(YED_MENU_ITEM const *item) {
+    yed_msg("Perform action for menu item: %s", item->name);
+    switch (item->action_type) {
+    case YED_MENU_ACTION_EXECUTE:
+        item->action_value();
+        break;
+    }
+}
 bool yed_menu_handle_event(SDL_Event const *event) {
     switch (event->type) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         long menu_idx = mouse_pos_to_menu_idx(event->button.x, event->button.y);
         if (menu_idx != -1) {
             YED_MENU_ITEM const *item = &s_active_menu->items[menu_idx];
-            switch (item->action_type) {
-            case YED_MENU_ACTION_EXECUTE:
-                item->action_value();
-                break;
-            }
+            yed_menu_perform_action(item);
             s_active_menu = NULL;
             return true;
         }

@@ -58,18 +58,16 @@ void yed::draw_filled_rect(SDL_Renderer *renderer, SDL_FRect const *rect, SDL_Co
 bool yed::draw_init(void) {
     if (!TTF_Init()) {
         yed_msg("TTF_Init() failed: %s", SDL_GetError());
-        goto out;
+        draw_deinit();
+        return false;
     }
     s_font = TTF_OpenFont("./assets/NotoSansMono-Regular.ttf", FONT_SIZE);
     if (s_font == NULL) {
         yed_msg("TTF_OpenFontIndex() failed: %s", SDL_GetError());
-        goto out;
+        draw_deinit();
+        return false;
     }
     return true;
-out:
-    TTF_CloseFont(s_font);
-    TTF_Quit();
-    return false;
 }
 void yed::draw_deinit() {
     TTF_CloseFont(s_font);

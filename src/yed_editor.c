@@ -7,7 +7,6 @@
 #include "yed_menu.h"
 #include "yed_prefs.h"
 #include "yed_util.h"
-#include <SDL3/SDL.h>
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
@@ -16,13 +15,11 @@
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_stdinc.h>
-#include <SDL3/SDL_video.h>
 #include <ctype.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
 #include <time.h>
 
 //==============================================================================
@@ -431,37 +428,35 @@ static void cut_action(void) {
     }
 }
 static void paste_action(void) {
+    char **lines = NULL;
     char *text = SDL_GetClipboardText();
+    char *first_line_suffix = NULL;
     if (text == NULL) {
         yed_msg("SDL_GetClipboardText() failed: %s", SDL_GetError());
-        return;
+        goto fail;
     }
     YED_EDITOR *editor = s_active_editor;
     if (editor == NULL) {
-        SDL_free(text);
-        return;
+        goto fail;
     }
     if (editor->is_selected) {
         editor->is_selected = false;
         if (!remove_selected_chars(editor)) {
             yed_msg("Ran out of memory - could not remove selection");
-            SDL_free(text);
-            return;
+            goto fail;
         }
     }
     if (*text == 0) {
-        SDL_free(text);
-        return;
+        goto fail;
     }
 
     long line_index = editor->cursor.line;
     long column = editor->cursor.column;
-    char *first_line_suffix = yed_str_substr_from(editor->lines[line_index].contents, column);
+    first_line_suffix = yed_str_substr_from(editor->lines[line_index].contents, column);
     if (first_line_suffix == NULL) {
         yed_msg("Ran out of memory - could not paste clipboard text");
         goto fail;
     }
-    char **lines = NULL;
     char const *line_start = text;
     while (1) {
         char const *line_end = strchr(line_start, '\n');

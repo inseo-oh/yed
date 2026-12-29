@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 #include "yed_util.h"
-#include <SDL3/SDL.h>
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_pixels.h>
@@ -10,7 +9,8 @@
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_surface.h>
 #include <SDL3_ttf/SDL_ttf.h>
-#include <limits.h>
+#include <stdbool.h>
+#include <stddef.h>
 
 static const int FONT_SIZE = 16;
 static TTF_Font *s_font = NULL;

@@ -57,7 +57,7 @@ void yed_topmenu_handle_event(YED_TOPMENU const *self, SDL_Rect const *viewport,
                 }
             }
         }
-        break;
+        return;
     default:
         return;
     }

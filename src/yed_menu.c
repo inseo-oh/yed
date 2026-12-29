@@ -5,7 +5,6 @@
 #include "yed_draw.h"
 #include "yed_prefs.h"
 #include "yed_util.h"
-#include <SDL3/SDL.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_keycode.h>

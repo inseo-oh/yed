@@ -7,17 +7,19 @@
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
 #include <string.h>
+#include <string>
 
 #define YED_TOPMENU_ITEM_PADDING 5
 
-typedef struct {
-    char const *name;
+struct YED_TOPMENU_ITEM {
+    std::string name;
     YED_MENU const *menu;
-} YED_TOPMENU_ITEM;
-typedef struct {
+};
+
+struct YED_TOPMENU {
     YED_TOPMENU_ITEM const *items;
     size_t len;
-} YED_TOPMENU;
 
-void yed_topmenu_render(YED_TOPMENU const *self, SDL_Renderer *renderer);
-void yed_topmenu_handle_event(YED_TOPMENU const *self, SDL_Rect const *viewport, SDL_Event const *event);
+    void render(SDL_Renderer *renderer) const;
+    void handle_event(SDL_Rect const *viewport, SDL_Event const *event) const;
+};

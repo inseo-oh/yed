@@ -11,13 +11,14 @@
 #include <SDL3_ttf/SDL_ttf.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string>
 
 static const int FONT_SIZE = 16;
 static TTF_Font *s_font = NULL;
 
-int yed_draw_measure_text_width(const char *text) {
+int yed_draw_measure_text_width(std::string const &text) {
     int extent;
-    if (!TTF_MeasureString(s_font, text, 0, 0, &extent, NULL)) {
+    if (!TTF_MeasureString(s_font, text.c_str(), 0, 0, &extent, NULL)) {
         return 0;
     }
     return extent;
@@ -25,11 +26,11 @@ int yed_draw_measure_text_width(const char *text) {
 int yed_draw_get_line_height(void) {
     return TTF_GetFontLineSkip(s_font);
 }
-void yed_draw_text(SDL_Renderer *renderer, const char *text, int x, int y, SDL_Color color) {
+void yed_draw_text(SDL_Renderer *renderer, std::string const &text, int x, int y, SDL_Color color) {
     if (text[0] == 0) {
         return;
     }
-    SDL_Surface *surface = TTF_RenderText_Blended(s_font, text, 0, color);
+    SDL_Surface *surface = TTF_RenderText_Blended(s_font, text.c_str(), 0, color);
     SDL_Texture *texture;
     SDL_FRect dest;
     if (surface == NULL) {

@@ -15,7 +15,7 @@
 
 static long s_selected_topmenu_idx = -1;
 
-void yed_topmenu_render(YED_TOPMENU const *self, SDL_Renderer *renderer) {
+void YED_TOPMENU::render(SDL_Renderer *renderer) const {
     SDL_Rect viewport;
     if (!SDL_GetRenderViewport(renderer, &viewport)) {
         yed_msg("SDL_GetRenderViewport() failed: %s", SDL_GetError());
@@ -24,19 +24,19 @@ void yed_topmenu_render(YED_TOPMENU const *self, SDL_Renderer *renderer) {
     SDL_FRect rect = {0, 0, viewport.w, viewport.h};
     yed_draw_filled_rect(renderer, &rect, &MENU_BG_COLOR);
     long left = 0;
-    for (size_t i = 0; i < self->len; i++) {
-        long item_width = yed_draw_measure_text_width(self->items[i].name) + YED_TOPMENU_ITEM_PADDING * 2;
+    for (size_t i = 0; i < this->len; i++) {
+        long item_width = yed_draw_measure_text_width(this->items[i].name) + YED_TOPMENU_ITEM_PADDING * 2;
         SDL_FRect rect = {left, 0, item_width, viewport.h};
         if (i == s_selected_topmenu_idx) {
             yed_draw_filled_rect(renderer, &rect, &MENU_SELECTED_BG_COLOR);
         } else {
             yed_draw_filled_rect(renderer, &rect, &MENU_BG_COLOR);
         }
-        yed_draw_text(renderer, self->items[i].name, left + YED_TOPMENU_ITEM_PADDING, 0, MENU_TEXT_COLOR);
+        yed_draw_text(renderer, this->items[i].name, left + YED_TOPMENU_ITEM_PADDING, 0, MENU_TEXT_COLOR);
         left += item_width;
     }
 }
-void yed_topmenu_handle_event(YED_TOPMENU const *self, SDL_Rect const *viewport, SDL_Event const *event) {
+void YED_TOPMENU::handle_event(SDL_Rect const *viewport, SDL_Event const *event) const {
     SDL_Point point;
     switch (event->type) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -49,11 +49,11 @@ void yed_topmenu_handle_event(YED_TOPMENU const *self, SDL_Rect const *viewport,
         point.y = event->motion.y;
         break;
     case SDL_EVENT_KEY_DOWN:
-        for (long i = 0; i < self->len; i++) {
-            YED_MENU const *menu = self->items[i].menu;
+        for (long i = 0; i < this->len; i++) {
+            YED_MENU const *menu = this->items[i].menu;
             for (long j = 0; j < menu->len; j++) {
                 if (menu->items[j].shortcut_key == event->key.key && (menu->items[j].shortcut_key_mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT)) & event->key.mod) {
-                    yed_menu_perform_action(&menu->items[j]);
+                    menu->items[j].perform_action();
                 }
             }
         }
@@ -63,13 +63,13 @@ void yed_topmenu_handle_event(YED_TOPMENU const *self, SDL_Rect const *viewport,
     }
     long left = 0;
     s_selected_topmenu_idx = -1;
-    for (size_t i = 0; i < self->len; i++) {
-        long item_width = yed_draw_measure_text_width(self->items[i].name) + YED_TOPMENU_ITEM_PADDING * 2;
+    for (size_t i = 0; i < this->len; i++) {
+        long item_width = yed_draw_measure_text_width(this->items[i].name) + YED_TOPMENU_ITEM_PADDING * 2;
         SDL_Rect rect = {left, 0, item_width, viewport->h};
         if (SDL_PointInRect(&point, &rect)) {
             switch (event->type) {
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                yed_menu_open(self->items[i].menu, viewport->x + rect.x, viewport->y + viewport->h);
+                yed_menu_open(this->items[i].menu, viewport->x + rect.x, viewport->y + viewport->h);
                 s_selected_topmenu_idx = i;
                 break;
             case SDL_EVENT_MOUSE_BUTTON_UP:

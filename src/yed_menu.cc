@@ -10,46 +10,40 @@
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
+#include <sstream>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string>
 
-static char *shortcut_key_to_string(YED_MENU_ITEM const *item) {
-    char *s = yed_str_dup("");
-    if (s == NULL) {
-        goto fail;
+void YED_MENU_ITEM::perform_action() const {
+    yed_msg("Perform action for menu item: %s", this->name.c_str());
+    switch (this->action_type) {
+    case YED_MENU_ACTION_EXECUTE:
+        this->action_value();
+        break;
     }
+}
+
+static std::string shortcut_key_to_string(YED_MENU_ITEM const *item) {
+    std::stringstream ss;
     if (item->shortcut_key_mod & SDL_KMOD_CTRL) {
-        if (!yed_str_push(&s, "Ctrl+")) {
-            goto fail;
-        }
+        ss << "Ctrl+";
     }
     if (item->shortcut_key_mod & SDL_KMOD_SHIFT) {
-        if (!yed_str_push(&s, "Shift+")) {
-            goto fail;
-        }
+        ss << "Shift+";
     }
     if (item->shortcut_key_mod & SDL_KMOD_ALT) {
-        if (!yed_str_push(&s, "Alt+")) {
-            goto fail;
-        }
+        ss << "Alt+";
     }
     // Unlikely, but do it for completeness.
     if (item->shortcut_key_mod & SDL_KMOD_GUI) {
-        if (!yed_str_push(&s, "GUI+")) {
-            goto fail;
-        }
+        ss << "GUI+";
     }
-
     if (item->shortcut_key != 0) {
-        if (!yed_str_push(&s, SDL_GetKeyName(item->shortcut_key))) {
-            goto fail;
-        }
+        ss << SDL_GetKeyName(item->shortcut_key);
     }
-    return s;
-fail:
-    free(s);
-    return NULL;
+    return ss.str();
 }
 static long get_menu_width(YED_MENU const *menu) {
     long name_max_width = 0;
@@ -57,13 +51,12 @@ static long get_menu_width(YED_MENU const *menu) {
     for (size_t i = 0; i < menu->len; i++) {
         YED_MENU_ITEM const *menu_item = &menu->items[i];
         long w = yed_draw_measure_text_width(menu_item->name);
-        char *shortcut_key = shortcut_key_to_string(menu_item);
-        if (shortcut_key != NULL) {
+        std::string shortcut_key = shortcut_key_to_string(menu_item);
+        if (menu_item->shortcut_key) {
             long w = yed_draw_measure_text_width(shortcut_key);
             if (shortcut_max_width < w) {
                 shortcut_max_width = w;
             }
-            free(shortcut_key);
         }
         if (name_max_width < w) {
             name_max_width = w;
@@ -127,20 +120,11 @@ void yed_menu_render(SDL_Renderer *renderer) {
             yed_draw_filled_rect(renderer, &rect, &MENU_SELECTED_BG_COLOR);
         }
         yed_draw_text(renderer, menu_item->name, s_menu_left + MENU_PADDING, s_menu_top + (i * yed_draw_get_line_height()), MENU_TEXT_COLOR);
-        char *shortcut_key = shortcut_key_to_string(menu_item);
-        if (shortcut_key != NULL) {
+        std::string shortcut_key = shortcut_key_to_string(menu_item);
+        if (menu_item->shortcut_key) {
             long w = yed_draw_measure_text_width(shortcut_key);
             yed_draw_text(renderer, shortcut_key, s_menu_left + menu_rect.w - MENU_PADDING - w, s_menu_top + (i * yed_draw_get_line_height()), MENU_SHORTCUT_COLOR);
-            free(shortcut_key);
         }
-    }
-}
-void yed_menu_perform_action(YED_MENU_ITEM const *item) {
-    yed_msg("Perform action for menu item: %s", item->name);
-    switch (item->action_type) {
-    case YED_MENU_ACTION_EXECUTE:
-        item->action_value();
-        break;
     }
 }
 bool yed_menu_handle_event(SDL_Event const *event) {
@@ -148,8 +132,7 @@ bool yed_menu_handle_event(SDL_Event const *event) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         long menu_idx = mouse_pos_to_menu_idx(event->button.x, event->button.y);
         if (menu_idx != -1) {
-            YED_MENU_ITEM const *item = &s_active_menu->items[menu_idx];
-            yed_menu_perform_action(item);
+            s_active_menu->items[menu_idx].perform_action();
             s_active_menu = NULL;
             return true;
         }

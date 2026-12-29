@@ -1,7 +1,6 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#include "thirdparty/stb_ds.h"
 #include "yed_draw.h"
 #include "yed_editor.h"
 #include "yed_menu.h"
@@ -22,7 +21,6 @@
 #include <SDL3/SDL_version.h>
 #include <SDL3/SDL_video.h>
 #include <stdbool.h>
-#include <stdint.h>
 #include <time.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -56,7 +54,7 @@ static void open_dialog_callback(void *userdata, const char *const *filelist, in
     }
     yed_msg("Selected file: %s", filelist[0]);
     size_t buf_len;
-    char *buf = SDL_LoadFile(filelist[0], &buf_len);
+    char *buf = static_cast<char *>(SDL_LoadFile(filelist[0], &buf_len));
     if (buf == NULL) {
         queue_file_load_result(NULL);
         return;
@@ -133,11 +131,11 @@ static void render_frame(SDL_Renderer *renderer) {
     // Top menu ================================================================
     SDL_Rect topmenu_viewport = compute_topmenu_viewport(renderer);
     SDL_SetRenderViewport(renderer, &topmenu_viewport);
-    yed_topmenu_render(&TOPMENU, renderer);
+    TOPMENU.render(renderer);
     // Editor ==================================================================
     SDL_Rect editor_viewport = compute_editor_viewport(renderer);
     SDL_SetRenderViewport(renderer, &editor_viewport);
-    yed_editor_render(&s_editor, renderer);
+    s_editor.render(renderer);
     // Menu ====================================================================
     SDL_SetRenderViewport(renderer, NULL);
     yed_menu_render(renderer);
@@ -169,12 +167,12 @@ static void main_loop(void) {
                 SDL_Rect editor_viewport = compute_editor_viewport(s_renderer);
                 SDL_Point point = {event.button.x, event.button.y};
                 bool is_editor_release = event.type == SDL_EVENT_MOUSE_BUTTON_UP && s_editor.mouse_button_down;
-                yed_topmenu_handle_event(&TOPMENU, &topmenu_viewport, &event);
+                TOPMENU.handle_event(&topmenu_viewport, &event);
                 if (SDL_PointInRect(&point, &editor_viewport) || is_editor_release) {
                     event.button.x -= editor_viewport.x;
                     event.button.y -= editor_viewport.y;
                     SDL_Point viewport_origin = {editor_viewport.x, editor_viewport.y};
-                    yed_editor_handle_event(&s_editor, &event, viewport_origin);
+                    s_editor.handle_event(&event, viewport_origin);
                 }
             }
             break;
@@ -183,7 +181,7 @@ static void main_loop(void) {
                 SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
                 SDL_Rect editor_viewport = compute_editor_viewport(s_renderer);
                 SDL_Point point = {event.motion.x, event.motion.y};
-                yed_topmenu_handle_event(&TOPMENU, &topmenu_viewport, &event);
+                TOPMENU.handle_event(&topmenu_viewport, &event);
                 if (SDL_PointInRect(&point, &editor_viewport) || s_editor.mouse_button_down) {
                     event.motion.x -= editor_viewport.x;
                     event.motion.y -= editor_viewport.y;
@@ -191,26 +189,26 @@ static void main_loop(void) {
                         event.motion.y = 0;
                     }
                     SDL_Point viewport_origin = {editor_viewport.x, editor_viewport.y};
-                    yed_editor_handle_event(&s_editor, &event, viewport_origin);
+                    s_editor.handle_event(&event, viewport_origin);
                 }
             }
             break;
         default:
 #ifndef __EMSCRIPTEN__
             if (event.type == s_file_loaded_event) {
-                char *contents = event.user.data1;
+                char *contents = static_cast<char *>(event.user.data1);
                 if (contents == NULL) {
                     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Could not open file", "Could not read the selected file", s_window);
-                } else if (!yed_editor_load_string(&s_editor, contents)) {
-                    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Could not load file contents", "Not enough memory", s_window);
+                } else {
+                    s_editor.load_string(contents);
                 }
                 SDL_free(contents);
             } else
 #endif
                 if (!yed_menu_handle_event(&event)) {
                 SDL_Rect topmenu_viewport = compute_topmenu_viewport(s_renderer);
-                yed_topmenu_handle_event(&TOPMENU, &topmenu_viewport, &event);
-                yed_editor_handle_event(&s_editor, &event, (SDL_Point){0, 0});
+                TOPMENU.handle_event(&topmenu_viewport, &event);
+                s_editor.handle_event(&event, (SDL_Point){0, 0});
             }
         }
         render_frame(s_renderer);
@@ -394,14 +392,10 @@ int main(int argc, char **argv) {
     }
     yed_msg("SDL_CreateRenderer() OK");
     show_renderer_info(s_renderer);
-    if (!yed_editor_load_string(
-            &s_editor,
-            "window.onload = () => {\n"
-            "    console.log(\"hello, world!\");\n"
-            "}\n")) {
-        yed_msg("Could not load default contents");
-        goto out;
-    }
+    s_editor.load_string(
+        "window.onload = () => {\n"
+        "    console.log(\"hello, world!\");\n"
+        "}\n");
     if (!yed_draw_init()) {
         goto out;
     }

@@ -10,23 +10,24 @@
 #include <SDL3/SDL_render.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string>
 
-typedef enum {
+enum YED_MENU_ACTION_TYPE {
     YED_MENU_ACTION_EXECUTE,
-} YED_MENU_ACTION_TYPE;
-typedef struct {
-    char const *name;
+};
+struct YED_MENU_ITEM {
+    std::string name;
     YED_MENU_ACTION_TYPE action_type;
     void (*action_value)(void);
     SDL_Keycode shortcut_key;
     SDL_Keymod shortcut_key_mod;
-} YED_MENU_ITEM;
-typedef struct {
+    void perform_action() const;
+};
+struct YED_MENU {
     YED_MENU_ITEM const *items;
     size_t len;
-} YED_MENU;
+};
 
 void yed_menu_open(YED_MENU const *menu, long left, long top);
 void yed_menu_render(SDL_Renderer *renderer);
-void yed_menu_perform_action(YED_MENU_ITEM const *item);
 bool yed_menu_handle_event(SDL_Event const *event); // Returns whether further event handling should be stopped.

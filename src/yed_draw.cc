@@ -69,7 +69,6 @@ bool yed::draw_init(void) {
 out:
     TTF_CloseFont(s_font);
     TTF_Quit();
-    SDL_Quit();
     return false;
 }
 void yed::draw_deinit() {
